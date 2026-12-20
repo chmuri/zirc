@@ -1,0 +1,14 @@
+[package]
+name = "irc-core"
+description = "Zero-external-dependency domain state machines, scrollback, search, and UI/Engine contract for zirc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[dependencies]
+irc-proto.workspace = true
+irc-format.workspace = true
+
+[lints]
+workspace = true

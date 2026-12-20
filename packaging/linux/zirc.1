@@ -1,0 +1,33 @@
+.TH ZIRC 1 "December 2026" "zirc 0.1.0" "User Commands"
+.SH NAME
+zirc \- modern, accessible IRCv3 desktop client
+.SH SYNOPSIS
+.B zirc
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B zirc
+is a lightweight, Slack-like IRCv3 desktop client built in Rust using a
+zero-bloat core and system WebView (WebKitGTK). It enforces strict Content
+Security Policy, uses the operating system TLS certificate store, and aims
+for WCAG 2.2 AA accessibility.
+.SH OPTIONS
+.TP
+.B \-\-help
+Print usage information and exit.
+.TP
+.B \-\-version
+Print the program version and exit.
+.TP
+.B \-\-headless\-smoke
+Run a non-interactive initialization check and exit.
+.SH ENVIRONMENT
+.TP
+.B XDG_CONFIG_HOME
+Base directory for configuration files (defaults to \fI~/.config/zirc\fR).
+.TP
+.B XDG_DATA_HOME
+Base directory for logs and history (defaults to \fI~/.local/share/zirc\fR).
+.SH LICENSE
+GPL-3.0-or-later.
+.SH AUTHOR
+zirc contributors.

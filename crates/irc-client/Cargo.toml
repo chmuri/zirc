@@ -1,0 +1,24 @@
+[package]
+name = "irc-client"
+description = "Thread-based IRCv3 network engine (no tokio) with OS-verified TLS for zirc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[dependencies]
+irc-proto.workspace = true
+irc-core.workspace = true
+
+# Gate 0 accepted (docs/adr/0001-gui-and-tls-stack.md): rustls 0.23 with the
+# ring provider and certificate verification delegated to the operating system
+# trust store through rustls-platform-verifier (never webpki-roots).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = ">=0.5, <0.7"
+rustls-pki-types = "1"
+
+[dev-dependencies]
+irc-testkit.workspace = true
+
+[lints]
+workspace = true

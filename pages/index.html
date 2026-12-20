@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>zirc — Modern IRCv3 Desktop Client in Rust</title>
+  <meta name="description" content="Lightweight, Slack-like, accessible (WCAG 2.2 AA) IRCv3 desktop client in Rust for Linux (Debian 13, Ubuntu 26.04), Windows, and macOS.">
+  <link rel="icon" type="image/svg+xml" href="zirc.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="zirc.svg" alt="" width="28" height="28">
+        <span>zirc</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#preview">Preview</a>
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/chmuri/zirc">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="badges">
+          <span class="badge green">Debian 13 (trixie) · 381 KB .deb</span>
+          <span class="badge blue">Ubuntu 26.04 LTS (resolute)</span>
+          <span class="badge">GPL-3.0-or-later</span>
+          <span class="badge">WCAG 2.2 AA</span>
+        </div>
+        <h1>A modern IRCv3 client that doesn't look like it's from 2001.</h1>
+        <p class="subtitle">
+          A spiritual successor to HexChat written in Rust: Slack/Discord ergonomics,
+          native system WebView (no Electron), OS certificate verification
+          (<code>rustls-platform-verifier</code>), and a zero-dependency core.
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/chmuri/zirc">View Source on GitHub</a>
+          <a class="btn btn-secondary" href="#install">Build &amp; Install (.deb)</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="preview" class="preview-section">
+      <div class="container">
+        <div class="preview-toolbar">
+          <span>Interactive preview of the 4-zone layout and WCAG 2.2 AA themes:</span>
+          <div class="theme-pills" role="group" aria-label="Theme selector">
+            <button class="theme-pill active" data-set-theme="dark" type="button">Modern Dark</button>
+            <button class="theme-pill" data-set-theme="light" type="button">Clean Light</button>
+            <button class="theme-pill" data-set-theme="twilight" type="button">Twilight</button>
+            <button class="theme-pill" data-set-theme="contrast" type="button">High Contrast</button>
+          </div>
+        </div>
+
+        <div class="app-window" id="app-preview" data-theme="dark" role="img" aria-label="Preview of the zirc interface showing server rail, channel sidebar, chat timeline, and member list">
+          <div class="titlebar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="titlebar-title">zirc — #debian-rust @ Libera.Chat</span>
+            <span class="titlebar-hint">Ctrl+K quick switcher</span>
+          </div>
+          <div class="app-grid">
+            <aside class="rail" aria-hidden="true">
+              <div class="srv s1">L<span class="srv-badge">2</span></div>
+              <div class="srv s2">O</div>
+              <div class="srv s3">D</div>
+            </aside>
+            <aside class="sidebar" aria-hidden="true">
+              <div class="sb-title">Libera.Chat</div>
+              <div class="sb-sec">Favorites</div>
+              <div class="chan active"><span># debian-rust</span></div>
+              <div class="chan unread"><span># zirc</span><span class="pill">2</span></div>
+              <div class="sb-sec">Channels</div>
+              <div class="chan"><span># rust</span></div>
+              <div class="chan"><span># linux</span></div>
+              <div class="sb-sec">Direct Messages</div>
+              <div class="chan"><span>@ alice</span></div>
+              <div class="chan"><span>@ bob</span></div>
+            </aside>
+            <div class="chat">
+              <div class="chat-head">
+                <strong>#debian-rust</strong>
+                <span>Rust packaging for Debian &amp; Ubuntu · OS-verified TLS</span>
+              </div>
+              <div class="timeline">
+                <div class="date-sep">Today</div>
+                <div class="msg">
+                  <div class="avatar av1">AD</div>
+                  <div>
+                    <div class="msg-meta"><span class="nick n1">alice_dev</span><span class="time">19:42</span></div>
+                    <div>Just checked <code>zirc_0.1.0-1_amd64.deb</code> — only 381 KB and zero lintian errors!</div>
+                    <div class="reactions">
+                      <span class="react">🎉 4</span>
+                      <span class="react">🦀 3</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="msg mention">
+                  <div class="avatar av2">MK</div>
+                  <div>
+                    <div class="reply">↩ alice_dev: Just checked zirc_0.1.0-1_amd64.deb…</div>
+                    <div class="msg-meta"><span class="nick n2">mark</span><span class="time">19:43</span></div>
+                    <div>@chmuri nice! It also builds cleanly with <code>rustls-platform-verifier</code> on Ubuntu 26.04.</div>
+                  </div>
+                </div>
+                <div class="msg">
+                  <div class="avatar av3">Z</div>
+                  <div>
+                    <div class="msg-meta"><span class="nick n3">zoe</span><span class="time">19:44</span></div>
+                    <div>Keyboard-only navigation (<code>Ctrl+K</code>, <code>Alt+↑/↓</code>) and High Contrast mode feel great.</div>
+                  </div>
+                </div>
+                <div class="typing">mark is typing…</div>
+              </div>
+              <div class="composer">
+                <span>Message #debian-rust…</span>
+                <span>Enter</span>
+              </div>
+            </div>
+            <aside class="members" aria-hidden="true">
+              <div class="sb-sec">Operators (1)</div>
+              <div class="mem"><span class="rank">@</span><span>alice_dev</span></div>
+              <div class="sb-sec">Members (3)</div>
+              <div class="mem"><span class="rank"> </span><span>chmuri</span></div>
+              <div class="mem"><span class="rank"> </span><span>mark</span></div>
+              <div class="mem"><span class="rank"> </span><span>zoe</span></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <h2>Engineered for speed, safety, and clean packaging</h2>
+        <p class="section-lead">Zero-Bloat core in pure <code>std</code>, built for strict Debian packaging (DFSG-clean, <code>--offline</code>, zero vendoring).</p>
+        <div class="features">
+          <div class="card">
+            <h3>Zero-Bloat Core</h3>
+            <p><code>irc-proto</code>, <code>irc-format</code>, <code>irc-store</code>, <code>irc-core</code>, and <code>irc-testkit</code> have zero external dependencies and enforce <code>#![forbid(unsafe_code)]</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Secure TLS &amp; CSP</h3>
+            <p><code>rustls 0.23</code> + <code>rustls-platform-verifier</code> use the OS certificate store. No <code>webpki-roots</code>, no <code>innerHTML</code>, strict CSP.</p>
+          </div>
+          <div class="card">
+            <h3>Full IRCv3 Support</h3>
+            <p><code>cap-notify</code>, <code>sasl</code>, <code>message-tags</code>, <code>server-time</code>, <code>batch</code>, <code>chathistory</code>, <code>+draft/reply</code>, <code>+draft/react</code>, <code>+typing</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Accessibility (WCAG 2.2 AA)</h3>
+            <p>4 contrast-verified themes, full keyboard navigation (<code>Ctrl+K</code>, <code>Alt+↑/↓</code>, <code>Escape</code>), <code>dir="auto"</code> BiDi support, and system fonts.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <h2>Modular Workspace</h2>
+        <p class="section-lead">Strict boundaries between protocol parsing, formatting, domain state, networking, storage, and UI.</p>
+        <div class="features">
+          <div class="card">
+            <h3><code>irc-proto</code> &amp; <code>irc-format</code></h3>
+            <p>Zero-copy IRCv3 parser/serializer, legacy charset fallback, mIRC/hex formatting, HTML escaping, and WCAG 2.2 color palettes.</p>
+          </div>
+          <div class="card">
+            <h3><code>irc-core</code> &amp; <code>irc-store</code></h3>
+            <p>State machines, chunked scrollback ring buffer, BMH search, fuzzy quick-switcher, atomic config saves, and log rotation.</p>
+          </div>
+          <div class="card">
+            <h3><code>irc-client</code></h3>
+            <p>Thread-based TCP/TLS engine (no <code>tokio</code>), Token Bucket flood control, reconnect with jitter, and event batching.</p>
+          </div>
+          <div class="card">
+            <h3><code>irc-ui</code> &amp; <code>irc-testkit</code></h3>
+            <p>Native WebView shell via <code>dioxus-desktop</code> plus a deterministic loopback mock IRCv3 server for offline integration tests.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <h2>Quick Start &amp; Tests</h2>
+        <pre><code>git clone https://github.com/chmuri/zirc.git
+cd zirc
+./scripts/verify.sh</code></pre>
+        <p class="section-lead">
+          Debian 13 (<code>trixie</code>) and Ubuntu 26.04 LTS (<code>resolute</code>) packages are built with standard
+          <code>dpkg-buildpackage -us -uc -b</code> using separate <code>librust-*-dev</code> packages
+          prepared for <code>salsa.debian.org/rust-team/debcargo-conf</code>.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>© 2026 chmuri · Licensed under <strong>GPL-3.0-or-later</strong></span>
+    <span><a href="https://github.com/chmuri/zirc">github.com/chmuri/zirc</a></span>
+  </footer>
+
+  <script>
+    (function () {
+      var win = document.getElementById("app-preview");
+      var buttons = document.querySelectorAll("[data-set-theme]");
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var theme = btn.getAttribute("data-set-theme");
+          win.setAttribute("data-theme", theme);
+          buttons.forEach(function (b) { b.classList.toggle("active", b === btn); });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

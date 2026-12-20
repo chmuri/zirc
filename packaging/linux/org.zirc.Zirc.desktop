@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=zirc
+GenericName=IRC Client
+GenericName[pl]=Klient IRC
+Comment=Modern, accessible IRCv3 chat client
+Comment[pl]=Nowoczesny, dostępny klient IRCv3
+Exec=zirc %u
+Icon=org.zirc.Zirc
+Terminal=false
+Categories=Network;IRCClient;Chat;
+Keywords=irc;ircv3;chat;messaging;hexchat;
+MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;
+StartupNotify=true
+StartupWMClass=org.zirc.Zirc

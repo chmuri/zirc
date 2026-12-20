@@ -1,0 +1,25 @@
+[package]
+name = "irc-ui"
+description = "Slack-like, accessible WebView frontend shell and binary entrypoint for zirc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "zirc"
+path = "src/main.rs"
+
+[dependencies]
+irc-core.workspace = true
+irc-client.workspace = true
+irc-store.workspace = true
+irc-format.workspace = true
+
+# Gate 0 accepted (docs/adr/0001-gui-and-tls-stack.md): Dioxus Desktop 0.7.10.
+# The static embedded frontend is hosted in the Dioxus Desktop window
+# (tao + wry re-exported by dioxus-desktop) behind the `zirc://app/` scheme.
+dioxus-desktop = "=0.7.10"
+
+[lints]
+workspace = true

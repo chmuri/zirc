@@ -1,0 +1,13 @@
+[package]
+name = "irc-proto"
+description = "Zero-dependency RFC 1459/2812 and IRCv3 parser and serializer for zirc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Zero external dependencies by policy (docs/adr/0002-zero-bloat-policy.md).
+
+[lints]
+workspace = true

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>zirc</title>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/a11y.css">
+</head>
+<body>
+  <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="app" class="app-shell">
+    <!-- Zone 1: Server Rail -->
+    <nav id="server-rail" class="server-rail" aria-label="Sieci">
+      <div id="server-list" class="server-list" role="list"></div>
+      <div class="server-rail-footer">
+        <button id="btn-add-server" class="icon-btn rail-action" type="button" aria-label="Dodaj sieć IRC" title="Dodaj sieć IRC">+</button>
+        <button id="btn-open-settings" class="icon-btn rail-action" type="button" aria-label="Ustawienia" title="Ustawienia">⚙</button>
+      </div>
+    </nav>
+
+    <!-- Zone 2: Sidebar (Channels & DMs) -->
+    <aside id="sidebar" class="sidebar" aria-label="Kanały">
+      <header class="sidebar-header">
+        <div class="sidebar-server-info">
+          <h1 id="sidebar-server-name" class="sidebar-title">zirc</h1>
+          <span id="sidebar-connection-status" class="status-badge" aria-label="Status połączenia: rozłączony">●</span>
+        </div>
+        <button id="btn-collapse-sidebar" class="icon-btn" type="button" aria-label="Zwiń panel kanałów" aria-expanded="true" aria-controls="sidebar">‹</button>
+      </header>
+
+      <div class="sidebar-filter">
+        <label for="sidebar-filter-input" class="sr-only">Filtruj kanały i rozmowy</label>
+        <input id="sidebar-filter-input" class="input-field sidebar-filter-input" type="search" placeholder="Filtruj kanały..." autocomplete="off" spellcheck="false">
+      </div>
+
+      <div id="sidebar-sections" class="sidebar-sections">
+        <section class="sidebar-section" data-section="favorites" aria-label="Ulubione">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-favorites">
+            <span class="section-chevron" aria-hidden="true">▾</span>
+            <span class="section-label">Ulubione</span>
+          </button>
+          <ul id="list-favorites" class="channel-list" role="list"></ul>
+        </section>
+
+        <section class="sidebar-section" data-section="channels" aria-label="Kanały">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-channels">
+            <span class="section-chevron" aria-hidden="true">▾</span>
+            <span class="section-label">Kanały</span>
+          </button>
+          <ul id="list-channels" class="channel-list" role="list"></ul>
+        </section>
+
+        <section class="sidebar-section" data-section="dms" aria-label="Wiadomości prywatne">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-dms">
+            <span class="section-chevron" aria-hidden="true">▾</span>
+            <span class="section-label">Wiadomości prywatne</span>
+          </button>
+          <ul id="list-dms" class="channel-list" role="list"></ul>
+        </section>
+      </div>
+
+      <footer class="sidebar-footer">
+        <div class="user-card">
+          <span id="self-status-dot" class="status-dot status-offline" aria-hidden="true"></span>
+          <span id="self-nick" class="self-nick">—</span>
+          <span id="self-away-badge" class="away-badge" hidden>away</span>
+        </div>
+      </footer>
+    </aside>
+
+    <!-- Zone 3: Main Chat Area -->
+    <main id="chat-area" class="chat-area" aria-label="Czat">
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button id="btn-expand-sidebar" class="icon-btn" type="button" aria-label="Rozwiń panel kanałów" aria-expanded="false" aria-controls="sidebar" hidden>›</button>
+          <h2 id="chat-channel-title" class="chat-title">Wybierz kanał</h2>
+          <p id="chat-channel-topic" class="chat-topic" dir="auto"></p>
+        </div>
+        <div class="chat-header-actions">
+          <button id="btn-toggle-search" class="icon-btn" type="button" aria-label="Szukaj w kanale" title="Szukaj w kanale (Ctrl+F)">⌕</button>
+          <button id="btn-toggle-members" class="icon-btn" type="button" aria-label="Pokaż lub ukryj panel kontekstowy" aria-expanded="true" aria-controls="context-panel">👥</button>
+        </div>
+      </header>
+
+      <div id="timeline-viewport" class="timeline-viewport" role="log" aria-live="off" aria-relevant="additions" tabindex="0">
+        <div id="timeline-spacer-top" class="timeline-spacer" aria-hidden="true"></div>
+        <div id="timeline-items" class="timeline-items" dir="auto"></div>
+        <div id="timeline-spacer-bottom" class="timeline-spacer" aria-hidden="true"></div>
+      </div>
+
+      <div id="typing-indicator" class="typing-indicator" aria-live="polite" hidden></div>
+
+      <section id="composer-container" class="composer-container" aria-label="Pole wiadomości">
+        <div id="reply-bar" class="reply-bar" hidden>
+          <span class="reply-bar-label">Odpowiedź do</span>
+          <span id="reply-bar-nick" class="reply-bar-nick"></span>
+          <span id="reply-bar-preview" class="reply-bar-preview"></span>
+          <button id="btn-cancel-reply" class="icon-btn" type="button" aria-label="Anuluj odpowiedź (Escape)">×</button>
+        </div>
+
+        <div id="autocomplete-popup" class="autocomplete-popup" role="listbox" aria-label="Podpowiedzi" hidden></div>
+
+        <div class="composer-input-row">
+          <label for="composer-input" class="sr-only">Wiadomość</label>
+          <textarea id="composer-input" class="composer-input" dir="auto" rows="1" placeholder="Napisz wiadomość..." autocomplete="off" spellcheck="true" aria-autocomplete="list" aria-controls="autocomplete-popup"></textarea>
+          <button id="btn-send-message" class="icon-btn send-btn" type="button" aria-label="Wyślij wiadomość">↵</button>
+        </div>
+
+        <div class="composer-meta">
+          <span id="composer-warning" class="composer-warning" role="status" hidden></span>
+          <span id="composer-byte-counter" class="composer-byte-counter" aria-label="Liczba bajtów UTF-8">0 / 400 B</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Zone 4: Context Panel (Members / Search / Thread) -->
+    <aside id="context-panel" class="context-panel" aria-label="Panel kontekstowy">
+      <header class="context-header">
+        <div class="context-tabs" role="tablist" aria-label="Zakładki panelu kontekstowego">
+          <button id="tab-members" class="context-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-members">Użytkownicy</button>
+          <button id="tab-search" class="context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-search" tabindex="-1">Szukaj</button>
+          <button id="tab-thread" class="context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-thread" tabindex="-1">Wątek</button>
+        </div>
+        <button id="btn-close-context" class="icon-btn" type="button" aria-label="Zamknij panel kontekstowy">×</button>
+      </header>
+
+      <div id="panel-members" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-members">
+        <div id="members-groups" class="members-groups"></div>
+      </div>
+
+      <div id="panel-search" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-search" hidden>
+        <div class="search-controls">
+          <label for="channel-search-input" class="sr-only">Szukaj w historii kanału</label>
+          <input id="channel-search-input" class="input-field" type="search" placeholder="Szukaj w kanale..." autocomplete="off" spellcheck="false">
+        </div>
+        <ul id="search-results-list" class="search-results-list" role="list"></ul>
+      </div>
+
+      <div id="panel-thread" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-thread" hidden>
+        <div id="thread-header" class="thread-header" hidden></div>
+        <div id="thread-messages" class="thread-messages"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <script src="js/layout.js" defer></script>
+  <script src="js/composer.js" defer></script>
+  <script src="js/chat.js" defer></script>
+  <script src="js/onboarding.js" defer></script>
+  <script src="js/shortcuts.js" defer></script>
+</body>
+</html>

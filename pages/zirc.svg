@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="zirc">
+  <title>zirc</title>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="#1E222B" stroke="#5B9BFF" stroke-width="6"/>
+  <path d="M36 42 H92 L46 86 H92" fill="none" stroke="#EDF1F7" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="96" cy="36" r="8" fill="#3DD68C"/>
+</svg>

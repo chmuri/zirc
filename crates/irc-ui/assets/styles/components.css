@@ -1,0 +1,640 @@
+/* ==========================================================================
+   zirc Design System — UI Components
+   Logical CSS properties throughout for full RTL support.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Server Rail
+   -------------------------------------------------------------------------- */
+.zirc-rail-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--zirc-radius-squircle);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color var(--zirc-duration-fast) var(--zirc-ease),
+              border-color var(--zirc-duration-fast) var(--zirc-ease);
+}
+
+.zirc-rail-item:hover {
+  background-color: var(--zirc-bg-hover);
+}
+
+.zirc-rail-item[aria-current="true"],
+.zirc-rail-item.is-active {
+  border-color: var(--zirc-accent);
+  background-color: var(--zirc-bg-hover);
+}
+
+.zirc-rail-activity {
+  position: absolute;
+  inset-inline-start: -4px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inline-size: 4px;
+  block-size: 16px;
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-text-primary);
+}
+
+.zirc-rail-status {
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -2px;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: var(--zirc-radius-pill);
+  border: 2px solid var(--zirc-bg-rail);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.zirc-rail-status.is-connected {
+  background-color: var(--zirc-status-online);
+}
+
+.zirc-rail-status.is-connecting {
+  background-color: transparent;
+  border-color: var(--zirc-status-warn);
+  animation: zirc-pulse 1.2s ease-in-out infinite;
+}
+
+.zirc-rail-status.is-disconnected {
+  background-color: var(--zirc-status-error);
+  border-radius: 3px;
+  color: var(--zirc-bg-rail);
+}
+
+@keyframes zirc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.zirc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 5px;
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-status-error);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.zirc-rail-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Sidebar (Channels, DMs, Filter, Profile Footer)
+   -------------------------------------------------------------------------- */
+.zirc-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: var(--zirc-header-height);
+  padding-inline: var(--zirc-space-3);
+  border-block-end: 1px solid var(--zirc-border-subtle);
+  font-weight: 700;
+}
+
+.zirc-sidebar-filter {
+  padding-block: var(--zirc-space-2);
+  padding-inline: var(--zirc-space-3);
+}
+
+.zirc-input {
+  inline-size: 100%;
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-2);
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: var(--zirc-radius-md);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.zirc-input::placeholder {
+  color: var(--zirc-text-muted);
+}
+
+.zirc-sidebar-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-block: var(--zirc-space-2);
+  padding-inline: var(--zirc-space-2);
+}
+
+.zirc-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-1);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-2);
+  color: var(--zirc-text-muted);
+  font-size: var(--zirc-text-meta);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.zirc-channel-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zirc-space-2);
+  inline-size: 100%;
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-2);
+  border: none;
+  border-radius: var(--zirc-radius-md);
+  background: transparent;
+  color: var(--zirc-text-muted);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+
+.zirc-channel-item:hover {
+  background-color: var(--zirc-bg-hover);
+  color: var(--zirc-text-primary);
+}
+
+.zirc-channel-item.is-active {
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-weight: 600;
+}
+
+.zirc-channel-item.is-unread {
+  color: var(--zirc-text-primary);
+  font-weight: 600;
+}
+
+.zirc-channel-item.is-mention {
+  color: var(--zirc-text-primary);
+  font-weight: 700;
+}
+
+.zirc-channel-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zirc-sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zirc-space-2);
+  padding-block: var(--zirc-space-2);
+  padding-inline: var(--zirc-space-3);
+  border-block-start: 1px solid var(--zirc-border-subtle);
+  background-color: var(--zirc-bg-rail);
+}
+
+/* --------------------------------------------------------------------------
+   3. Chat Header
+   -------------------------------------------------------------------------- */
+.zirc-chat-header {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-3);
+  min-block-size: var(--zirc-header-height);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-4);
+  border-block-end: 1px solid var(--zirc-border-subtle);
+  background-color: var(--zirc-bg-chat);
+}
+
+.zirc-channel-title {
+  margin: 0;
+  font-size: var(--zirc-text-channel-title);
+  font-weight: 700;
+  line-height: var(--zirc-line-height-title);
+  white-space: nowrap;
+}
+
+.zirc-channel-topic {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  color: var(--zirc-text-secondary);
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zirc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--zirc-hit-min);
+  min-block-size: var(--zirc-hit-min);
+  padding: var(--zirc-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--zirc-radius-md);
+  background: transparent;
+  color: var(--zirc-text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.zirc-icon-btn:hover {
+  background-color: var(--zirc-bg-hover);
+  color: var(--zirc-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   4. Messages, Coalescing, SVG Avatars, Reactions & Reply Thread Lines
+   -------------------------------------------------------------------------- */
+.zirc-message {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--zirc-space-3);
+  padding-block: var(--zirc-space-2);
+  padding-inline: var(--zirc-space-2);
+  border-radius: var(--zirc-radius-md);
+  position: relative;
+}
+
+.zirc-message:hover {
+  background-color: var(--zirc-bg-hover);
+}
+
+.zirc-message.is-grouped {
+  padding-block: 2px;
+}
+
+.zirc-message.is-mention {
+  background-color: var(--zirc-mention-bg);
+  border-inline-start: 3px solid var(--zirc-mention-bar);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.zirc-avatar {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--zirc-radius-md);
+  flex-shrink: 0;
+  overflow: hidden;
+  display: block;
+}
+
+.zirc-message-gutter-time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--zirc-text-muted);
+  font-family: var(--zirc-font-mono);
+  font-size: var(--zirc-text-meta);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+
+.zirc-message.is-grouped:hover .zirc-message-gutter-time,
+.zirc-message.is-grouped:focus-within .zirc-message-gutter-time {
+  opacity: 1;
+}
+
+.zirc-message-body {
+  min-inline-size: 0;
+}
+
+.zirc-message-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zirc-space-2);
+  flex-wrap: wrap;
+}
+
+.zirc-nick {
+  font-size: var(--zirc-text-nick);
+  font-weight: 650;
+  unicode-bidi: isolate;
+}
+
+.zirc-timestamp {
+  color: var(--zirc-text-muted);
+  font-family: var(--zirc-font-mono);
+  font-size: var(--zirc-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.zirc-message-text {
+  margin: 0;
+  font-size: var(--zirc-text-message);
+  line-height: var(--zirc-line-height-body);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.zirc-message-action {
+  font-style: italic;
+  color: var(--zirc-text-secondary);
+}
+
+/* Reply thread connector (+draft/reply) */
+.zirc-reply-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  margin-block-end: var(--zirc-space-1);
+  padding-inline-start: var(--zirc-space-2);
+  border-inline-start: 2px solid var(--zirc-accent);
+  color: var(--zirc-text-secondary);
+  font-size: 0.85rem;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Reactions (+draft/react) */
+.zirc-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zirc-space-1);
+  margin-block-start: var(--zirc-space-1);
+}
+
+.zirc-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: var(--zirc-hit-min);
+  padding-block: 2px;
+  padding-inline: var(--zirc-space-2);
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.zirc-reaction[aria-pressed="true"] {
+  border-color: var(--zirc-accent);
+  background-color: var(--zirc-bg-hover);
+}
+
+/* Date & New Messages separators */
+.zirc-separator {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-3);
+  margin-block: var(--zirc-space-3);
+  color: var(--zirc-text-muted);
+  font-size: var(--zirc-text-meta);
+  font-weight: 600;
+}
+
+.zirc-separator::before,
+.zirc-separator::after {
+  content: "";
+  flex: 1 1 auto;
+  block-size: 1px;
+  background-color: var(--zirc-border-subtle);
+}
+
+.zirc-separator.is-unread {
+  color: var(--zirc-status-error);
+}
+
+.zirc-separator.is-unread::before,
+.zirc-separator.is-unread::after {
+  background-color: var(--zirc-status-error);
+}
+
+/* Floating autoscroll button */
+.zirc-jump-bottom {
+  position: absolute;
+  inset-block-end: 84px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-3);
+  border: 1px solid var(--zirc-accent);
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  z-index: var(--zirc-z-floating);
+}
+
+/* --------------------------------------------------------------------------
+   5. Composer & Autocomplete Popup
+   -------------------------------------------------------------------------- */
+.zirc-composer-wrap {
+  position: relative;
+  padding-block: var(--zirc-space-2) var(--zirc-space-3);
+  padding-inline: var(--zirc-space-4);
+  border-block-start: 1px solid var(--zirc-border-subtle);
+  background-color: var(--zirc-bg-chat);
+}
+
+.zirc-typing-bar {
+  min-block-size: 1.25rem;
+  color: var(--zirc-text-muted);
+  font-size: var(--zirc-text-meta);
+  margin-block-end: 4px;
+}
+
+.zirc-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--zirc-space-2);
+  padding: var(--zirc-space-2);
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: var(--zirc-radius-lg);
+  background-color: var(--zirc-bg-elevated);
+}
+
+.zirc-composer-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: var(--zirc-hit-min);
+  max-block-size: 160px;
+  border: none;
+  background: transparent;
+  color: var(--zirc-text-primary);
+  font-family: inherit;
+  font-size: var(--zirc-text-message);
+  line-height: var(--zirc-line-height-body);
+  resize: none;
+}
+
+.zirc-composer-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: 4px;
+  color: var(--zirc-text-muted);
+  font-size: var(--zirc-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.zirc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--zirc-hit-min);
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-3);
+  border: none;
+  border-radius: var(--zirc-radius-md);
+  background-color: var(--zirc-accent);
+  color: var(--zirc-accent-fg);
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zirc-autocomplete {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: var(--zirc-space-4);
+  inline-size: min(360px, calc(100% - 2 * var(--zirc-space-4)));
+  max-block-size: 240px;
+  overflow-y: auto;
+  margin-block-end: var(--zirc-space-1);
+  padding: var(--zirc-space-1);
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: var(--zirc-radius-md);
+  background-color: var(--zirc-bg-elevated);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: var(--zirc-z-popup);
+}
+
+.zirc-autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  inline-size: 100%;
+  min-block-size: var(--zirc-hit-min);
+  padding-inline: var(--zirc-space-2);
+  border: none;
+  border-radius: var(--zirc-radius-sm);
+  background: transparent;
+  color: var(--zirc-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.zirc-autocomplete-item[aria-selected="true"],
+.zirc-autocomplete-item:hover {
+  background-color: var(--zirc-bg-hover);
+}
+
+/* --------------------------------------------------------------------------
+   6. Modals & Notices / Error Banners
+   -------------------------------------------------------------------------- */
+.zirc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--zirc-space-4);
+  background-color: rgba(0, 0, 0, 0.6);
+  z-index: var(--zirc-z-modal);
+}
+
+.zirc-modal {
+  inline-size: min(520px, 100%);
+  max-block-size: 90dvh;
+  overflow-y: auto;
+  padding: var(--zirc-space-5);
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: var(--zirc-radius-lg);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.zirc-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zirc-space-3);
+  padding-block: var(--zirc-space-2);
+  padding-inline: var(--zirc-space-4);
+  border-block-end: 1px solid var(--zirc-border-subtle);
+  background-color: var(--zirc-bg-elevated);
+  color: var(--zirc-text-primary);
+  font-size: 0.9rem;
+}
+
+.zirc-notice.is-error {
+  border-inline-start: 4px solid var(--zirc-status-error);
+}
+
+.zirc-notice.is-warn {
+  border-inline-start: 4px solid var(--zirc-status-warn);
+}
+
+/* --------------------------------------------------------------------------
+   7. Context Panel (Members / Search / Thread)
+   -------------------------------------------------------------------------- */
+.zirc-context-tabs {
+  display: flex;
+  gap: var(--zirc-space-1);
+  padding: var(--zirc-space-2);
+  border-block-end: 1px solid var(--zirc-border-subtle);
+}
+
+.zirc-context-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--zirc-space-2);
+}
+
+.zirc-member-item {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  min-block-size: var(--zirc-hit-min);
+  padding-inline: var(--zirc-space-2);
+  border-radius: var(--zirc-radius-sm);
+  font-size: 0.9rem;
+}
+
+.zirc-member-item.is-away {
+  color: var(--zirc-text-muted);
+}

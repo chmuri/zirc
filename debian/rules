@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildflags.mk
+include /usr/share/rustc/architecture.mk
+
+export CARGO = /usr/share/cargo/bin/cargo
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+export CARGO_NET_OFFLINE = true
+export DEB_CARGO_CRATE = zirc_0.1.0
+export DEB_HOST_RUST_TYPE
+export DEB_HOST_GNU_TYPE
+export CFLAGS
+export CXXFLAGS
+export CPPFLAGS
+export LDFLAGS
+export RUSTFLAGS += --remap-path-prefix=$(CURDIR)=/usr/src/zirc
+
+%:
+	dh $@ --buildsystem cargo
+
+override_dh_auto_build:
+	$(CARGO) build --release --workspace --offline
+
+override_dh_auto_test:
+	$(CARGO) test --workspace --offline
+
+override_dh_auto_install:
+	install -Dm755 target/$(DEB_HOST_RUST_TYPE)/release/zirc \
+		debian/zirc/usr/bin/zirc
+	install -Dm644 packaging/linux/org.zirc.Zirc.desktop \
+		debian/zirc/usr/share/applications/org.zirc.Zirc.desktop
+	install -Dm644 packaging/linux/org.zirc.Zirc.metainfo.xml \
+		debian/zirc/usr/share/metainfo/org.zirc.Zirc.metainfo.xml
+	install -Dm644 packaging/icons/org.zirc.Zirc.svg \
+		debian/zirc/usr/share/icons/hicolor/scalable/apps/org.zirc.Zirc.svg

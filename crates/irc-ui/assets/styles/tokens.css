@@ -1,0 +1,241 @@
+/* ==========================================================================
+   zirc Design System — Tokens & Themes (WCAG 2.2 AA / AAA High Contrast)
+   100% offline, DFSG-clean, system font stacks only.
+   ========================================================================== */
+
+:root {
+  /* Typography (system stacks, zero external fonts) */
+  --zirc-font-sans: system-ui, -apple-system, "Segoe UI", "Cantarell", "Noto Sans", "Ubuntu", "Liberation Sans", sans-serif;
+  --zirc-font-mono: ui-monospace, "JetBrains Mono", "Adwaita Mono", "DejaVu Sans Mono", "Liberation Mono", "Cascadia Mono", monospace;
+  --zirc-font-emoji: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji";
+
+  /* Scale & Type Ramp (base 14px, scaled by --zirc-scale) */
+  --zirc-scale: 1;
+  --zirc-font-size-base: calc(14px * var(--zirc-scale));
+  --zirc-text-channel-title: 1.07rem;
+  --zirc-text-nick: 0.95rem;
+  --zirc-text-message: 1rem;
+  --zirc-text-meta: 0.78rem;
+  --zirc-line-height-title: 1.35;
+  --zirc-line-height-body: 1.48;
+
+  /* Spacing Scale */
+  --zirc-space-1: 0.25rem;
+  --zirc-space-2: 0.5rem;
+  --zirc-space-3: 0.75rem;
+  --zirc-space-4: 1rem;
+  --zirc-space-5: 1.25rem;
+  --zirc-space-6: 1.5rem;
+
+  /* Radii */
+  --zirc-radius-sm: 4px;
+  --zirc-radius-md: 8px;
+  --zirc-radius-lg: 12px;
+  --zirc-radius-squircle: 14px;
+  --zirc-radius-pill: 9999px;
+
+  /* Layout Dimensions */
+  --zirc-rail-width: 64px;
+  --zirc-sidebar-width: 248px;
+  --zirc-context-width: 264px;
+  --zirc-header-height: 48px;
+  --zirc-hit-min: 28px;
+
+  /* Motion */
+  --zirc-duration-fast: 120ms;
+  --zirc-duration-normal: 180ms;
+  --zirc-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-index Layers */
+  --zirc-z-base: 1;
+  --zirc-z-floating: 20;
+  --zirc-z-popup: 40;
+  --zirc-z-drawer: 60;
+  --zirc-z-modal: 100;
+}
+
+/* --------------------------------------------------------------------------
+   Theme 1: Modern Dark (default dark)
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --zirc-bg-rail: #12141A;
+  --zirc-bg-sidebar: #181B23;
+  --zirc-bg-chat: #1E222B;
+  --zirc-bg-elevated: #262B36;
+  --zirc-bg-hover: #2B3140;
+  --zirc-border-subtle: #2F3646;
+  --zirc-text-primary: #EDF1F7;
+  --zirc-text-secondary: #B2BCCB;
+  --zirc-text-muted: #8F9BB0;
+  --zirc-accent: #5B9BFF;
+  --zirc-accent-fg: #0B1220;
+  --zirc-mention-bg: #3A2D16;
+  --zirc-mention-bar: #F2B441;
+  --zirc-status-online: #3DD68C;
+  --zirc-status-warn: #F2B441;
+  --zirc-status-error: #FF6B7A;
+  --zirc-focus-ring: #7AB3FF;
+  --zirc-focus-width: 2px;
+  --zirc-focus-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Theme 2: Clean Light (default light)
+   -------------------------------------------------------------------------- */
+[data-theme="light"] {
+  color-scheme: light;
+  --zirc-bg-rail: #E8ECF2;
+  --zirc-bg-sidebar: #F3F5F9;
+  --zirc-bg-chat: #FFFFFF;
+  --zirc-bg-elevated: #F7F9FC;
+  --zirc-bg-hover: #E9EEF6;
+  --zirc-border-subtle: #D4DCE8;
+  --zirc-text-primary: #18202C;
+  --zirc-text-secondary: #495467;
+  --zirc-text-muted: #576378;
+  --zirc-accent: #1A63D8;
+  --zirc-accent-fg: #FFFFFF;
+  --zirc-mention-bg: #FFF3D6;
+  --zirc-mention-bar: #C77A00;
+  --zirc-status-online: #117A48;
+  --zirc-status-warn: #A15C00;
+  --zirc-status-error: #C41E3A;
+  --zirc-focus-ring: #1254C4;
+  --zirc-focus-width: 2px;
+  --zirc-focus-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Theme 3: Soft Slate / Twilight
+   -------------------------------------------------------------------------- */
+[data-theme="slate"] {
+  color-scheme: dark;
+  --zirc-bg-rail: #171C28;
+  --zirc-bg-sidebar: #1E2534;
+  --zirc-bg-chat: #242B3D;
+  --zirc-bg-elevated: #2D364B;
+  --zirc-bg-hover: #333E57;
+  --zirc-border-subtle: #39445E;
+  --zirc-text-primary: #E8EDF6;
+  --zirc-text-secondary: #AEB9CE;
+  --zirc-text-muted: #92A0BA;
+  --zirc-accent: #74A8FF;
+  --zirc-accent-fg: #0D1526;
+  --zirc-mention-bg: #3D321B;
+  --zirc-mention-bar: #F5BE4F;
+  --zirc-status-online: #4CE09B;
+  --zirc-status-warn: #F5BE4F;
+  --zirc-status-error: #FF7885;
+  --zirc-focus-ring: #8EC0FF;
+  --zirc-focus-width: 2px;
+  --zirc-focus-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Theme 4: High Contrast (WCAG AAA >= 7:1)
+   -------------------------------------------------------------------------- */
+[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --zirc-bg-rail: #000000;
+  --zirc-bg-sidebar: #0A0A0A;
+  --zirc-bg-chat: #000000;
+  --zirc-bg-elevated: #141414;
+  --zirc-bg-hover: #1F1F1F;
+  --zirc-border-subtle: #FFFFFF;
+  --zirc-text-primary: #FFFFFF;
+  --zirc-text-secondary: #F0F0F0;
+  --zirc-text-muted: #D6D6D6;
+  --zirc-accent: #4DB8FF;
+  --zirc-accent-fg: #000000;
+  --zirc-mention-bg: #332900;
+  --zirc-mention-bar: #FFD400;
+  --zirc-status-online: #00FF88;
+  --zirc-status-warn: #FFD400;
+  --zirc-status-error: #FF5C6C;
+  --zirc-focus-ring: #FFD400;
+  --zirc-focus-width: 3px;
+  --zirc-focus-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   System Preferences
+   -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]),
+  [data-theme="system"] {
+    color-scheme: light;
+    --zirc-bg-rail: #E8ECF2;
+    --zirc-bg-sidebar: #F3F5F9;
+    --zirc-bg-chat: #FFFFFF;
+    --zirc-bg-elevated: #F7F9FC;
+    --zirc-bg-hover: #E9EEF6;
+    --zirc-border-subtle: #D4DCE8;
+    --zirc-text-primary: #18202C;
+    --zirc-text-secondary: #495467;
+    --zirc-text-muted: #576378;
+    --zirc-accent: #1A63D8;
+    --zirc-accent-fg: #FFFFFF;
+    --zirc-mention-bg: #FFF3D6;
+    --zirc-mention-bar: #C77A00;
+    --zirc-status-online: #117A48;
+    --zirc-status-warn: #A15C00;
+    --zirc-status-error: #C41E3A;
+    --zirc-focus-ring: #1254C4;
+    --zirc-focus-width: 2px;
+    --zirc-focus-offset: 2px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]),
+  [data-theme="system"] {
+    color-scheme: dark;
+    --zirc-bg-rail: #12141A;
+    --zirc-bg-sidebar: #181B23;
+    --zirc-bg-chat: #1E222B;
+    --zirc-bg-elevated: #262B36;
+    --zirc-bg-hover: #2B3140;
+    --zirc-border-subtle: #2F3646;
+    --zirc-text-primary: #EDF1F7;
+    --zirc-text-secondary: #B2BCCB;
+    --zirc-text-muted: #8F9BB0;
+    --zirc-accent: #5B9BFF;
+    --zirc-accent-fg: #0B1220;
+    --zirc-mention-bg: #3A2D16;
+    --zirc-mention-bar: #F2B441;
+    --zirc-status-online: #3DD68C;
+    --zirc-status-warn: #F2B441;
+    --zirc-status-error: #FF6B7A;
+    --zirc-focus-ring: #7AB3FF;
+    --zirc-focus-width: 2px;
+    --zirc-focus-offset: 2px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme]),
+  [data-theme="system"] {
+    color-scheme: dark;
+    --zirc-bg-rail: #000000;
+    --zirc-bg-sidebar: #0A0A0A;
+    --zirc-bg-chat: #000000;
+    --zirc-bg-elevated: #141414;
+    --zirc-bg-hover: #1F1F1F;
+    --zirc-border-subtle: #FFFFFF;
+    --zirc-text-primary: #FFFFFF;
+    --zirc-text-secondary: #F0F0F0;
+    --zirc-text-muted: #D6D6D6;
+    --zirc-accent: #4DB8FF;
+    --zirc-accent-fg: #000000;
+    --zirc-mention-bg: #332900;
+    --zirc-mention-bar: #FFD400;
+    --zirc-status-online: #00FF88;
+    --zirc-status-warn: #FFD400;
+    --zirc-status-error: #FF5C6C;
+    --zirc-focus-ring: #FFD400;
+    --zirc-focus-width: 3px;
+    --zirc-focus-offset: 2px;
+  }
+}

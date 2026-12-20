@@ -1,0 +1,39 @@
+Source: zirc
+Section: net
+Priority: optional
+Maintainer: chmuri <chmuri@gmail.com>
+Rules-Requires-Root: no
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-cargo (>= 32),
+ cargo (>= 1.85),
+ rustc (>= 1.85),
+ pkg-config,
+ libgtk-3-dev,
+ libwebkit2gtk-4.1-dev,
+ libxdo-dev,
+ librust-rustls-0.23+ring-dev,
+ librust-rustls-0.23+std-dev,
+ librust-rustls-0.23+tls12-dev,
+ librust-rustls-platform-verifier-0.5+default-dev | librust-rustls-platform-verifier-0.6+default-dev,
+ librust-rustls-pki-types-1+default-dev,
+ librust-dioxus-desktop-0.7+default-dev,
+Standards-Version: 4.7.2
+Homepage: https://chmuri.github.io/zirc/
+Vcs-Browser: https://github.com/chmuri/zirc
+Vcs-Git: https://github.com/chmuri/zirc.git
+
+Package: zirc
+# Restrict architectures later only if libwebkit2gtk-4.1-dev is absent on a specific port (e.g. s390x).
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: Modern, accessible IRCv3 desktop client written in Rust (Dioxus)
+ zirc is a lightweight, modern IRCv3 client designed as a spiritual successor
+ to HexChat with a clean, Slack-like four-zone interface, WCAG 2.2 AA
+ accessibility, message coalescing, reactions, threaded replies, and
+ operating-system certificate verification.
+ .
+ Built with a zero-bloat Rust core, Dioxus Desktop over the system WebView,
+ and zero Electron/Chromium or non-DFSG bundled fonts.

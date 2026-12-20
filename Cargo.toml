@@ -1,0 +1,53 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/irc-proto",
+    "crates/irc-format",
+    "crates/irc-core",
+    "crates/irc-store",
+    "crates/irc-client",
+    "crates/irc-ui",
+    "crates/irc-testkit",
+]
+
+[workspace.package]
+version = "0.1.0"
+# Edition 2024 is supported by rustc >= 1.85 (Debian Sid 1.99.1, Forky 1.99.1, Trixie 1.85.1, Ubuntu 26.04 1.93.1).
+# Revisit to "2021" only if Stage 0 decides to support stock Ubuntu 24.04 apt rustc 1.75.
+edition = "2024"
+rust-version = "1.85"
+authors = ["zirc contributors"]
+# License finalized in Stage 0B (ADR-0001): GPL-3.0-or-later.
+license = "GPL-3.0-or-later"
+repository = "https://github.com/chmuri/zirc"
+
+[workspace.dependencies]
+irc-proto = { path = "crates/irc-proto" }
+irc-format = { path = "crates/irc-format" }
+irc-core = { path = "crates/irc-core" }
+irc-store = { path = "crates/irc-store" }
+irc-client = { path = "crates/irc-client" }
+irc-testkit = { path = "crates/irc-testkit" }
+
+# Gate 0 accepted (docs/adr/0001-gui-and-tls-stack.md):
+# - GUI: Dioxus Desktop 0.7.10 (missing crates packaged as separate librust-*-dev
+#   via debcargo overlay — see docs/debcargo-packaging-plan.md)
+# - TLS: rustls 0.23 (ring) + rustls-platform-verifier (0.5/0.6)
+# Dependencies are added inside crates/irc-ui and crates/irc-client when Stage 4A/5C wire them.
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

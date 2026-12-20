@@ -1,0 +1,4 @@
+version=4
+# Update upstream release URL once the canonical Git hosting URL is finalized.
+# opts="filenamemangle=s%(?:.*?)?v?(\d[\d.]*)\.tar\.gz%zirc-$1.tar.gz%" \
+#   https://github.com/chmuri/zirc/tags .*/v?(\d\S+)\.tar\.gz

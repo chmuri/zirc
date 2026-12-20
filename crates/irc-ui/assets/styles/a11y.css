@@ -1,0 +1,71 @@
+/* ==========================================================================
+   zirc Design System — Accessibility (WCAG 2.2 Level AA)
+   ========================================================================== */
+
+/* Clear, high-contrast keyboard focus indicator (SC 2.4.7 / 2.4.11) */
+:focus-visible {
+  outline: var(--zirc-focus-width, 2px) solid var(--zirc-focus-ring);
+  outline-offset: var(--zirc-focus-offset, 2px);
+}
+
+/* Remove default outline only when :focus-visible is supported */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Minimum interactive target size 28x28px (exceeds WCAG 2.2 SC 2.5.8 24x24px) */
+button,
+[role="button"],
+a[href],
+select,
+summary {
+  min-inline-size: var(--zirc-hit-min, 28px);
+  min-block-size: var(--zirc-hit-min, 28px);
+}
+
+/* Screen-reader-only utility */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Bidi isolation for untrusted IRC nicks & metadata (prevents RLO spoofing) */
+.zirc-nick,
+.zirc-bidi-isolate,
+[data-bidi="isolate"] {
+  unicode-bidi: isolate;
+}
+
+/* Safe wrapping for long URLs/tokens without horizontal scrollbars */
+.zirc-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* RTL adjustments using logical properties */
+[dir="rtl"] .zirc-rail-activity {
+  inset-inline-start: -4px;
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .zirc-rail-status.is-connecting {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,31 @@
+# Rust / Cargo build outputs
+/target/
+tasks/
+AGENTS.md
+docs/
+**/*.rs.bk
+
+# Debian packaging build artifacts
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.debhelper.log
+/debian/*.substvars
+/debian/zirc/
+/*.deb
+/*.ddeb
+/*.dsc
+/*.changes
+/*.buildinfo
+/*.build
+/*.tar.gz
+/*.tar.xz
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/

@@ -1,0 +1,210 @@
+/* ==========================================================================
+   zirc Design System — 4-Zone Responsive Layout
+   Logical CSS properties throughout for full RTL support.
+   Breakpoints: >= 1280px, 900-1279px, < 900px
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--zirc-font-size-base);
+  font-family: var(--zirc-font-sans);
+  background-color: var(--zirc-bg-chat);
+  color: var(--zirc-text-primary);
+  line-height: var(--zirc-line-height-body);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-block-size: 100dvh;
+  overflow: hidden;
+  background-color: var(--zirc-bg-chat);
+  color: var(--zirc-text-primary);
+}
+
+/* Primary 4-zone application shell (Desktop >= 1280px) */
+.zirc-app {
+  display: grid;
+  grid-template-columns: var(--zirc-rail-width) var(--zirc-sidebar-width) minmax(0, 1fr) var(--zirc-context-width);
+  grid-template-rows: minmax(0, 1fr);
+  inline-size: 100%;
+  block-size: 100dvh;
+  position: relative;
+  overflow: hidden;
+}
+
+.zirc-app.context-collapsed {
+  grid-template-columns: var(--zirc-rail-width) var(--zirc-sidebar-width) minmax(0, 1fr);
+}
+
+.zirc-app.sidebar-collapsed {
+  grid-template-columns: var(--zirc-rail-width) minmax(0, 1fr) var(--zirc-context-width);
+}
+
+.zirc-app.sidebar-collapsed.context-collapsed {
+  grid-template-columns: var(--zirc-rail-width) minmax(0, 1fr);
+}
+
+/* Zone 1: Server Rail */
+.zirc-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  padding-block: var(--zirc-space-3);
+  padding-inline: var(--zirc-space-1);
+  background-color: var(--zirc-bg-rail);
+  border-inline-end: 1px solid var(--zirc-border-subtle);
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: var(--zirc-z-base);
+}
+
+/* Zone 2: Channel & DM Sidebar */
+.zirc-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  background-color: var(--zirc-bg-sidebar);
+  border-inline-end: 1px solid var(--zirc-border-subtle);
+  overflow: hidden;
+  z-index: var(--zirc-z-base);
+}
+
+.zirc-app.sidebar-collapsed .zirc-sidebar {
+  display: none;
+}
+
+/* Zone 3: Main Chat Area */
+.zirc-main {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  background-color: var(--zirc-bg-chat);
+  position: relative;
+  overflow: hidden;
+}
+
+.zirc-chat-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-block: var(--zirc-space-3);
+  padding-inline: var(--zirc-space-4);
+  overflow-anchor: auto;
+}
+
+/* Zone 4: Context Panel (Members / Search / Thread) */
+.zirc-context {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  background-color: var(--zirc-bg-sidebar);
+  border-inline-start: 1px solid var(--zirc-border-subtle);
+  overflow: hidden;
+  z-index: var(--zirc-z-base);
+}
+
+.zirc-app.context-collapsed .zirc-context {
+  display: none;
+}
+
+/* Drawer backdrop (for < 1280px overlays) */
+.zirc-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  z-index: calc(var(--zirc-z-drawer) - 1);
+}
+
+/* --------------------------------------------------------------------------
+   Breakpoint: Laptop 900px – 1279px
+   -------------------------------------------------------------------------- */
+@media (max-width: 1279px) and (min-width: 900px) {
+  :root {
+    --zirc-rail-width: 56px;
+    --zirc-sidebar-width: 220px;
+  }
+
+  .zirc-app {
+    grid-template-columns: var(--zirc-rail-width) var(--zirc-sidebar-width) minmax(0, 1fr);
+  }
+
+  .zirc-context {
+    display: none;
+  }
+
+  .zirc-app.context-open .zirc-context {
+    display: flex;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: min(var(--zirc-context-width), 85vw);
+    z-index: var(--zirc-z-drawer);
+    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .zirc-app.context-open .zirc-backdrop {
+    display: block;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Breakpoint: Compact / Split-screen / 400% zoom (< 900px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 899px) {
+  :root {
+    --zirc-rail-width: 48px;
+  }
+
+  .zirc-app,
+  .zirc-app.context-collapsed,
+  .zirc-app.sidebar-collapsed,
+  .zirc-app.sidebar-collapsed.context-collapsed {
+    grid-template-columns: var(--zirc-rail-width) minmax(0, 1fr);
+  }
+
+  .zirc-sidebar,
+  .zirc-context {
+    display: none;
+  }
+
+  .zirc-app.sidebar-open .zirc-sidebar {
+    display: flex;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: var(--zirc-rail-width);
+    inline-size: min(260px, calc(100vw - var(--zirc-rail-width)));
+    z-index: var(--zirc-z-drawer);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .zirc-app.context-open .zirc-context {
+    display: flex;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: min(280px, 90vw);
+    z-index: var(--zirc-z-drawer);
+    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .zirc-app.sidebar-open .zirc-backdrop,
+  .zirc-app.context-open .zirc-backdrop {
+    display: block;
+  }
+
+  .zirc-chat-scroll {
+    padding-inline: var(--zirc-space-2);
+  }
+}

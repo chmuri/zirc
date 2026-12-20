@@ -1,0 +1,13 @@
+[package]
+name = "irc-format"
+description = "Zero-dependency mIRC/hex formatting, tokenizer, HTML escaping, and WCAG 2.2 palettes for zirc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Zero external dependencies by policy (docs/adr/0002-zero-bloat-policy.md).
+
+[lints]
+workspace = true

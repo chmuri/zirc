@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.zirc.Zirc</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>zirc</name>
+  <summary>Modern, accessible IRCv3 chat client</summary>
+  <summary xml:lang="pl">Nowoczesny, dostępny klient IRCv3</summary>
+  <description>
+    <p>
+      zirc is a fast, modern IRCv3 client written in Rust with a clean,
+      Slack-like interface, WCAG 2.2 AA accessibility, message coalescing,
+      emoji reactions, threaded replies, and system-verified TLS.
+    </p>
+    <p xml:lang="pl">
+      zirc to szybki, nowoczesny klient IRCv3 napisany w Ruście z czytelnym,
+      slackopodobnym interfejsem, dostępnością WCAG 2.2 AA, grupowaniem
+      wiadomości, reakcjami emoji, wątkami i szyfrowaniem TLS z certyfikatami systemu.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.zirc.Zirc.desktop</launchable>
+  <url type="homepage">https://chmuri.github.io/zirc/</url>
+  <provides>
+    <binary>zirc</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-19">
+      <description>
+        <p>Initial architecture and repository initialization.</p>
+      </description>
+    </release>
+  </releases>
+</component>
