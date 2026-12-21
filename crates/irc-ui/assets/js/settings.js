@@ -89,7 +89,7 @@
         enter_mode: "enter-to-send",
         long_message_mode: "auto-split",
         mirc_colors: true,
-        auto_ascii_emotes: false,
+        auto_ascii_emotes: true,
         show_nsfw_emotes: false,
         ignored: [],
         default_part: "",

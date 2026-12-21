@@ -321,7 +321,7 @@ impl Default for MessagesConfig {
             enter_mode: "enter-to-send".to_owned(),
             long_message_mode: "auto-split".to_owned(),
             mirc_colors: true,
-            auto_ascii_emotes: false,
+            auto_ascii_emotes: true,
             show_nsfw_emotes: false,
             ignored: Vec::new(),
             default_part: String::new(),

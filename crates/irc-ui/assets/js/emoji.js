@@ -6,7 +6,7 @@
     : [];
 
   let lastTrigger = null;
-  const options = { jumbo: true, showNsfw: false, autoAscii: false };
+  const options = { jumbo: true, showNsfw: false, autoAscii: true };
   let customPacks = [];
   let reactionTargetMsgId = null;
   let recentAliases = [];

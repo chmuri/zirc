@@ -386,38 +386,95 @@ fn tokenize_into(
             let ascii = [
                 ("(╯°□°）╯︵ ┻━┻", "(╯°□°）╯︵ ┻━┻"),
                 ("¯\\_(ツ)_/¯", "¯\\_(ツ)_/¯"),
-                (":-)", ":-)"),
-                (":)", ":)"),
-                (":-(", ":-("),
-                (":(", ":("),
-                (":-D", ":-D"),
-                (":D", ":D"),
-                (";-)", ";-)"),
-                (";)", ";)"),
-                (":-P", ":-P"),
-                (":P", ":P"),
-                ("XD", "XD"),
-                ("xD", "xD"),
-                ("<3", "<3"),
-                ("</3", "</3"),
-                (":*", ":*"),
-                ("B)", "B)"),
-                ("O:)", "O:)"),
-                (">:)", ">:)"),
+                (":'-(", "😢"),
+                (":'(", "😢"),
+                ("O:-)", "😇"),
+                ("O:)", "😇"),
+                ("o:-)", "😇"),
+                ("o:)", "😇"),
+                (">:-)", "😈"),
+                (">:)", "😈"),
+                (">:-(", "😠"),
+                (">:(", "😠"),
+                ("3:)", "😈"),
+                (":-)", "🙂"),
+                (":)", "🙂"),
+                ("=)", "🙂"),
+                ("(-:", "🙂"),
+                ("(:", "🙂"),
+                (":-(", "🙁"),
+                (":(", "🙁"),
+                ("=(", "🙁"),
+                (")-:", "🙁"),
+                ("):", "🙁"),
+                (":-D", "😄"),
+                (":D", "😄"),
+                ("=D", "😄"),
+                (";-)", "😉"),
+                (";)", "😉"),
+                (";D", "😉"),
+                (";-P", "😜"),
+                (";-p", "😜"),
+                (";P", "😜"),
+                (";p", "😜"),
+                (":-P", "😛"),
+                (":-p", "😛"),
+                (":P", "😛"),
+                (":p", "😛"),
+                ("=P", "😛"),
+                ("=p", "😛"),
+                ("XD", "😆"),
+                ("xD", "😆"),
+                ("Xd", "😆"),
+                ("xd", "😆"),
+                ("</3", "💔"),
+                ("<3", "❤️"),
+                (":-*", "😘"),
+                (":*", "😘"),
+                ("B-)", "😎"),
+                ("B)", "😎"),
+                ("8-)", "😎"),
+                ("8)", "😎"),
+                ("o:", "😇"),
+                ("O:", "😇"),
+                (":-/", "😕"),
+                (":/", "😕"),
+                (":-\\", "😕"),
+                (":\\", "😕"),
+                (":-|", "😐"),
+                (":|", "😐"),
+                (":-O", "😮"),
+                (":-o", "😮"),
+                (":O", "😮"),
+                (":o", "😮"),
+                ("D:", "😦"),
+                (":-S", "😖"),
+                (":-s", "😖"),
+                (":S", "😖"),
+                (":s", "😖"),
+                (":-3", "😺"),
+                (":3", "😺"),
+                ("^_^", "😊"),
+                ("^-^", "😊"),
+                ("-_-", "😑"),
+                ("T_T", "😭"),
+                ("o_O", "🤨"),
+                ("O_o", "🤨"),
+                ("o_o", "😳"),
             ];
-            let mut matched: Option<(usize, &str)> = None;
-            for &(surface, _) in &ascii {
+            let mut matched: Option<(usize, &str, &str)> = None;
+            for &(surface, replacement) in &ascii {
                 if rest.starts_with(surface)
                     && is_token_boundary_before(text, i)
                     && is_token_boundary_after(rest, surface.len())
                 {
                     let len = surface.len();
-                    if matched.is_none_or(|(old_len, _)| len > old_len) {
-                        matched = Some((len, surface));
+                    if matched.is_none_or(|(old_len, _, _)| len > old_len) {
+                        matched = Some((len, surface, replacement));
                     }
                 }
             }
-            if let Some((len, surface)) = matched {
+            if let Some((len, surface, replacement)) = matched {
                 if !(rest.starts_with(r"C:\") || rest.starts_with("/usr/bin/"))
                     && !is_in_url(text, i)
                     && !is_in_email(text, i)
@@ -425,9 +482,14 @@ fn tokenize_into(
                     && !is_in_code_span(text, i)
                 {
                     push_span(spans, SpanKind::Text, &mut plain, style);
+                    let kind = if replacement == surface {
+                        SpanKind::Text
+                    } else {
+                        SpanKind::Emoji
+                    };
                     spans.push(TextSpan {
-                        kind: SpanKind::Text,
-                        text: surface.to_owned(),
+                        kind,
+                        text: replacement.to_owned(),
                         style,
                     });
                     i += len;
