@@ -121,7 +121,7 @@ impl Default for EmojiRenderOptions {
     fn default() -> Self {
         Self {
             shortcodes: true,
-            ascii_emoticons: false,
+            ascii_emoticons: true,
             hide_nsfw: true,
         }
     }
