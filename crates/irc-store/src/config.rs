@@ -420,6 +420,17 @@ pub fn serialize_config(config: &AppConfig) -> String {
         "panel_visibility = {}",
         format_quoted(&config.appearance.panel_visibility)
     );
+    let _ = writeln!(out, "jumbo_emoji = {}", config.appearance.jumbo_emoji);
+    let _ = writeln!(
+        out,
+        "emoji_style = {}",
+        format_quoted(&config.appearance.emoji_style)
+    );
+    let _ = writeln!(
+        out,
+        "skin_tone = {}",
+        format_quoted(&config.appearance.skin_tone)
+    );
 
     out.push_str("\n[messages]\n");
     let _ = writeln!(
@@ -443,6 +454,16 @@ pub fn serialize_config(config: &AppConfig) -> String {
         format_quoted(&config.messages.long_message_mode)
     );
     let _ = writeln!(out, "mirc_colors = {}", config.messages.mirc_colors);
+    let _ = writeln!(
+        out,
+        "auto_ascii_emotes = {}",
+        config.messages.auto_ascii_emotes
+    );
+    let _ = writeln!(
+        out,
+        "show_nsfw_emotes = {}",
+        config.messages.show_nsfw_emotes
+    );
     let _ = writeln!(
         out,
         "ignored = {}",
@@ -758,6 +779,30 @@ pub fn parse_config(input: &str) -> Result<ParsedConfig, StoreError> {
                     "panel_visibility" => {
                         appearance.panel_visibility = parse_string(value, line_no)?;
                     }
+                    "jumbo_emoji" => appearance.jumbo_emoji = parse_bool(value, line_no)?,
+                    "emoji_style" => {
+                        let parsed = parse_string(value, line_no)?;
+                        if parsed != "system" {
+                            return Err(StoreError::Parse {
+                                line: line_no,
+                                message: "emoji_style must be 'system'".to_string(),
+                            });
+                        }
+                        appearance.emoji_style = parsed;
+                    }
+                    "skin_tone" => {
+                        let parsed = parse_string(value, line_no)?;
+                        if !matches!(
+                            parsed.as_str(),
+                            "none" | "light" | "medium-light" | "medium" | "medium-dark" | "dark"
+                        ) {
+                            return Err(StoreError::Parse {
+                                line: line_no,
+                                message: "invalid skin_tone".to_string(),
+                            });
+                        }
+                        appearance.skin_tone = parsed;
+                    }
                     _ => warnings.push(ConfigWarning {
                         line: line_no,
                         message: format!("unknown key '{key}' in [appearance] ignored"),
@@ -783,6 +828,8 @@ pub fn parse_config(input: &str) -> Result<ParsedConfig, StoreError> {
                         messages.long_message_mode = parse_string(value, line_no)?;
                     }
                     "mirc_colors" => messages.mirc_colors = parse_bool(value, line_no)?,
+                    "auto_ascii_emotes" => messages.auto_ascii_emotes = parse_bool(value, line_no)?,
+                    "show_nsfw_emotes" => messages.show_nsfw_emotes = parse_bool(value, line_no)?,
                     "ignored" => messages.ignored = parse_string_list(value, line_no)?,
                     "default_part" => messages.default_part = parse_string(value, line_no)?,
                     "default_quit" => messages.default_quit = parse_string(value, line_no)?,
@@ -1229,6 +1276,9 @@ mod tests {
                 nick_colors: false,
                 avatars: false,
                 panel_visibility: "chat".to_owned(),
+                jumbo_emoji: false,
+                emoji_style: "system".to_owned(),
+                skin_tone: "medium".to_owned(),
             },
             messages: MessagesConfig {
                 highlights: vec!["zirc".to_owned(), "release \"now\"".to_owned()],
@@ -1236,6 +1286,8 @@ mod tests {
                 enter_mode: "ctrl-enter-to-send".to_owned(),
                 long_message_mode: "block".to_owned(),
                 mirc_colors: false,
+                auto_ascii_emotes: true,
+                show_nsfw_emotes: true,
                 ignored: vec!["troll".to_owned(), "bot*".to_owned()],
                 default_part: "bye".to_owned(),
                 default_quit: "leaving".to_owned(),

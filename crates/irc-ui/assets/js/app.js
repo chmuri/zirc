@@ -4410,6 +4410,11 @@
       case "ui_state_snapshot":
         handleUiStateSnapshot(payload);
         break;
+      case "custom_emoji_packs_snapshot":
+        if (window.zircEmoji && typeof window.zircEmoji.setCustomPacks === "function") {
+          window.zircEmoji.setCustomPacks(payload.packs);
+        }
+        break;
       case "settings_snapshot":
         handleSettingsSnapshot(payload);
         break;

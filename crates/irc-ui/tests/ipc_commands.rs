@@ -913,6 +913,8 @@ fn decodes_ui_state_patch_and_draft_changed_frames() {
             collapsed_sections: Some(vec!["channels".to_owned(), "dms".to_owned()]),
             rail_order: Some(vec!["libera".to_owned(), "oftc".to_owned()]),
             last_channel: Some(Some((ServerId(1), ChannelId(42)))),
+            emoji_recent: None,
+            emoji_favorites: None,
         })
     );
 
@@ -925,6 +927,8 @@ fn decodes_ui_state_patch_and_draft_changed_frames() {
         UiStateCommand::SaveUiState(UiStatePatch {
             collapsed_sections: Some(Vec::new()),
             last_channel: Some(None),
+            emoji_recent: None,
+            emoji_favorites: None,
             ..UiStatePatch::default()
         })
     );
@@ -1002,6 +1006,8 @@ fn encodes_ui_state_snapshot_within_limits_and_round_trips_fields() {
         drafts,
         density: Some("compact".to_owned()),
         theme: Some("slate".to_owned()),
+        emoji_recent: Vec::new(),
+        emoji_favorites: Vec::new(),
     };
     let frames = encode_event_batch_chunked(&EventBatch {
         events: vec![Event::UiStateSnapshot {

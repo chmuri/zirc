@@ -226,6 +226,9 @@ fn span_kind_str(kind: SpanKind) -> &'static str {
         SpanKind::Url => "url",
         SpanKind::Channel => "channel",
         SpanKind::Mention => "mention",
+        SpanKind::Emoji => "emoji",
+        SpanKind::CustomEmoji => "customEmoji",
+        SpanKind::Code => "code",
     }
 }
 
@@ -1418,6 +1421,35 @@ fn push_simple_event(out: &mut String, event: &Event) {
         Event::UiStateSnapshot { state } => {
             push_ui_state_snapshot(out, state);
         }
+        Event::CustomEmojiPacksSnapshot { packs } => {
+            out.push_str("{\"type\":\"custom_emoji_packs_snapshot\",\"packs\":[");
+            for (pack_index, pack) in packs.iter().take(16).enumerate() {
+                if pack_index > 0 {
+                    out.push(',');
+                }
+                out.push_str("{\"id\":");
+                push_json_string(out, &pack.id);
+                out.push_str(",\"name\":");
+                push_json_string(out, &pack.name);
+                let _ = write!(out, ",\"nsfw\":{},\"entries\":[", pack.nsfw);
+                for (entry_index, entry) in pack.entries.iter().take(256).enumerate() {
+                    if entry_index > 0 {
+                        out.push(',');
+                    }
+                    out.push_str("{\"id\":");
+                    push_json_string(out, &entry.id);
+                    out.push_str(",\"alias\":");
+                    push_json_string(out, &entry.alias);
+                    out.push_str(",\"label\":");
+                    push_json_string(out, &entry.label);
+                    out.push_str(",\"mime\":");
+                    push_json_string(out, &entry.mime);
+                    let _ = write!(out, ",\"nsfw\":{}}}", entry.nsfw);
+                }
+                out.push_str("]}");
+            }
+            out.push_str("]}");
+        }
         Event::SettingsSnapshot { settings } => {
             push_settings_snapshot(out, settings);
         }
@@ -2490,6 +2522,9 @@ fn decode_appearance(entries: &[(String, JsonValue)]) -> Result<AppearancePatch,
         nick_colors: opt_bool(entries, "nick_colors")?,
         avatars: opt_bool(entries, "avatars")?,
         panel_visibility: opt_string(entries, "panel_visibility")?,
+        jumbo_emoji: opt_bool(entries, "jumbo_emoji")?,
+        emoji_style: opt_string(entries, "emoji_style")?,
+        skin_tone: opt_string(entries, "skin_tone")?,
     })
 }
 
@@ -2516,6 +2551,8 @@ fn decode_messages(entries: &[(String, JsonValue)]) -> Result<MessagesPatch, Jso
         enter_mode: opt_string(entries, "enter_mode")?,
         long_message_mode: opt_string(entries, "long_message_mode")?,
         mirc_colors: opt_bool(entries, "mirc_colors")?,
+        auto_ascii_emotes: opt_bool(entries, "auto_ascii_emotes")?,
+        show_nsfw_emotes: opt_bool(entries, "show_nsfw_emotes")?,
         ignored: opt_string_array(entries, "ignored")?,
         default_part: opt_string(entries, "default_part")?,
         default_quit: opt_string(entries, "default_quit")?,
@@ -2978,6 +3015,8 @@ pub fn decode_ui_state_command(input: &str) -> Result<UiStateCommand, JsonCodecE
                 collapsed_sections,
                 rail_order,
                 last_channel,
+                emoji_recent: opt_string_array(entries, "emoji_recent")?,
+                emoji_favorites: opt_string_array(entries, "emoji_favorites")?,
             }))
         }
         "draft_changed" => {

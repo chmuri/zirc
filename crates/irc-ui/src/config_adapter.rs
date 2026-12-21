@@ -377,6 +377,9 @@ pub fn to_ui_settings(config: &AppConfig, meta: &SettingsMeta) -> UiSettingsView
             nick_colors: config.appearance.nick_colors,
             avatars: config.appearance.avatars,
             panel_visibility: config.appearance.panel_visibility.clone(),
+            jumbo_emoji: config.appearance.jumbo_emoji,
+            emoji_style: config.appearance.emoji_style.clone(),
+            skin_tone: config.appearance.skin_tone.clone(),
         },
         messages: UiMessagesSettings {
             highlights: config.messages.highlights.clone(),
@@ -384,6 +387,8 @@ pub fn to_ui_settings(config: &AppConfig, meta: &SettingsMeta) -> UiSettingsView
             enter_mode: config.messages.enter_mode.clone(),
             long_message_mode: config.messages.long_message_mode.clone(),
             mirc_colors: config.messages.mirc_colors,
+            auto_ascii_emotes: config.messages.auto_ascii_emotes,
+            show_nsfw_emotes: config.messages.show_nsfw_emotes,
             ignored: config.messages.ignored.clone(),
             default_part: config.messages.default_part.clone(),
             default_quit: config.messages.default_quit.clone(),

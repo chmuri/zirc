@@ -5,6 +5,7 @@
 
 pub mod atomic;
 pub mod config;
+pub mod emoji_pack;
 pub mod keyring;
 pub mod logger;
 pub mod paths;
@@ -18,6 +19,10 @@ pub use atomic::write_atomic;
 pub use config::{
     ConfigWarning, ParsedConfig, load_config, load_config_with_backend, migrate_config,
     parse_config, save_config, save_config_with_backend, serialize_config,
+};
+pub use emoji_pack::{
+    EmojiPack, EmojiPackEmote, EmojiPackError, MAX_EMOTE_BYTES, MAX_EMOTES_PER_PACK,
+    MAX_PACK_BYTES, MAX_PACK_MANIFEST_BYTES, MAX_PACKS, emoji_packs_dir, load_emoji_packs,
 };
 pub use keyring::{
     ArgvSecretTool, KEYRING_SERVICE, KeyringBackend, KeyringError, clear_args, clear_secret,
@@ -254,6 +259,12 @@ pub struct AppearanceConfig {
     pub avatars: bool,
     /// Panel visibility preference (`both`, `sidebar`, `chat`).
     pub panel_visibility: String,
+    /// Render 1–3 emoji as jumbo glyphs.
+    pub jumbo_emoji: bool,
+    /// System/native emoji font style.
+    pub emoji_style: String,
+    /// Skin-tone preference (`none`, `light`, `medium-light`, `medium`, `medium-dark`, `dark`).
+    pub skin_tone: String,
 }
 
 impl Default for AppearanceConfig {
@@ -268,6 +279,9 @@ impl Default for AppearanceConfig {
             nick_colors: true,
             avatars: true,
             panel_visibility: "both".to_owned(),
+            jumbo_emoji: true,
+            emoji_style: "system".to_owned(),
+            skin_tone: "none".to_owned(),
         }
     }
 }
@@ -285,6 +299,10 @@ pub struct MessagesConfig {
     pub long_message_mode: String,
     /// Render mIRC formatting codes.
     pub mirc_colors: bool,
+    /// Convert configured ASCII/text emoticons at presentation time.
+    pub auto_ascii_emotes: bool,
+    /// Allow entries marked nsfw in pickers and chat presentation.
+    pub show_nsfw_emotes: bool,
     /// Ignored nickname patterns (matched case-insensitively).
     pub ignored: Vec<String>,
     /// Default `/part` reason.
@@ -303,6 +321,8 @@ impl Default for MessagesConfig {
             enter_mode: "enter-to-send".to_owned(),
             long_message_mode: "auto-split".to_owned(),
             mirc_colors: true,
+            auto_ascii_emotes: false,
+            show_nsfw_emotes: false,
             ignored: Vec::new(),
             default_part: String::new(),
             default_quit: String::new(),

@@ -590,6 +590,12 @@ pub struct AppearancePatch {
     pub avatars: Option<bool>,
     /// Panel visibility preference.
     pub panel_visibility: Option<String>,
+    /// Render 1–3 emoji as jumbo glyphs.
+    pub jumbo_emoji: Option<bool>,
+    /// System/native emoji font style.
+    pub emoji_style: Option<String>,
+    /// Preferred skin-tone modifier.
+    pub skin_tone: Option<String>,
 }
 
 /// Partial update for [`CapToggles`].
@@ -626,6 +632,10 @@ pub struct MessagesPatch {
     pub long_message_mode: Option<String>,
     /// Render mIRC colors.
     pub mirc_colors: Option<bool>,
+    /// Convert configured ASCII/text emoticons.
+    pub auto_ascii_emotes: Option<bool>,
+    /// Allow NSFW emotes in UI and presentation.
+    pub show_nsfw_emotes: Option<bool>,
     /// Ignored nickname patterns (replaces the full list when set).
     pub ignored: Option<Vec<String>>,
     /// Default `/part` reason.
@@ -743,6 +753,12 @@ pub struct UiAppearanceSettings {
     pub avatars: bool,
     /// Panel visibility preference.
     pub panel_visibility: String,
+    /// Render 1–3 emoji as jumbo glyphs.
+    pub jumbo_emoji: bool,
+    /// System/native emoji font style.
+    pub emoji_style: String,
+    /// Preferred skin-tone modifier.
+    pub skin_tone: String,
 }
 
 /// Secret-free snapshot of `[messages]` settings for the settings screen.
@@ -758,6 +774,10 @@ pub struct UiMessagesSettings {
     pub long_message_mode: String,
     /// Render mIRC formatting codes.
     pub mirc_colors: bool,
+    /// Convert configured ASCII/text emoticons.
+    pub auto_ascii_emotes: bool,
+    /// Allow NSFW emotes in UI and presentation.
+    pub show_nsfw_emotes: bool,
     /// Ignored nickname patterns.
     pub ignored: Vec<String>,
     /// Default `/part` reason.
@@ -1372,6 +1392,10 @@ pub struct UiStateSnapshot {
     pub density: Option<String>,
     /// Optional last known theme (config takes precedence at startup).
     pub theme: Option<String>,
+    /// Ostatnio używane aliasy emoji/emotes.
+    pub emoji_recent: Vec<String>,
+    /// Ulubione aliasy emoji/emotes.
+    pub emoji_favorites: Vec<String>,
 }
 
 /// Partial UI session state update sent from the frontend (`save_ui_state`).
@@ -1394,6 +1418,10 @@ pub struct UiStatePatch {
     pub rail_order: Option<Vec<String>>,
     /// Last active conversation; `Some(None)` clears it explicitly.
     pub last_channel: Option<Option<(ServerId, ChannelId)>>,
+    /// Replace the persisted recent emoji list when present.
+    pub emoji_recent: Option<Vec<String>>,
+    /// Replace the persisted favorite emoji list when present.
+    pub emoji_favorites: Option<Vec<String>>,
 }
 
 /// Direction of a raw IRC protocol line captured by the diagnostics raw log.
@@ -1639,6 +1667,34 @@ pub enum Command {
     Shutdown,
 }
 
+/// Safe custom emoji pack entry sent from the desktop host to the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomEmojiEntrySnapshot {
+    /// Opaque, bounded emote identifier accepted by the asset resolver.
+    pub id: String,
+    /// Shortcode alias, for example `party_cat`.
+    pub alias: String,
+    /// Label for picker/search, never an HTML fragment.
+    pub label: String,
+    /// MIME type verified by `irc-store` (`image/png`, `image/webp`, `image/gif`, `image/svg+xml`).
+    pub mime: String,
+    /// Explicit 18+/NSFW declaration for UI filtering.
+    pub nsfw: bool,
+}
+
+/// Safe custom emoji pack snapshot sent from the desktop host to the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomEmojiPackSnapshot {
+    /// Opaque pack identifier.
+    pub id: String,
+    /// Plain display name.
+    pub name: String,
+    /// Explicit 18+/NSFW declaration inherited by entries.
+    pub nsfw: bool,
+    /// Bounded entries (maximum 256 per pack).
+    pub entries: Vec<CustomEmojiEntrySnapshot>,
+}
+
 /// Strongly typed events emitted by the engine to `irc-ui`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -1857,6 +1913,11 @@ pub enum Event {
     UiStateSnapshot {
         /// Sanitized persisted UI state.
         state: UiStateSnapshot,
+    },
+    /// Sanitized custom emoji pack snapshot; contains no disk paths or asset bytes.
+    CustomEmojiPacksSnapshot {
+        /// Maximum 16 packs and 256 entries per pack.
+        packs: Vec<CustomEmojiPackSnapshot>,
     },
     /// Secret-free snapshot of the complete persisted configuration for the
     /// settings screen (startup and after each persisted update).

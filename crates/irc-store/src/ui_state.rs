@@ -111,6 +111,10 @@ pub struct UiState {
     pub density: Option<String>,
     /// Optional last known theme (config takes precedence at startup).
     pub theme: Option<String>,
+    /// Ostatnio używane aliasy emoji/emotes (maks. 32).
+    pub emoji_recent: Vec<String>,
+    /// Ulubione aliasy emoji/emotes (maks. 32).
+    pub emoji_favorites: Vec<String>,
 }
 
 impl Default for UiState {
@@ -128,6 +132,8 @@ impl Default for UiState {
             drafts: BTreeMap::new(),
             density: None,
             theme: None,
+            emoji_recent: Vec::new(),
+            emoji_favorites: Vec::new(),
         }
     }
 }
@@ -308,6 +314,8 @@ pub fn normalize_ui_state(state: &UiState) -> UiState {
     out.collapsed_sections =
         sanitize_string_list(&state.collapsed_sections, MAX_COLLAPSED_SECTIONS, 64);
     out.rail_order = sanitize_string_list(&state.rail_order, MAX_RAIL_ORDER, 128);
+    out.emoji_recent = sanitize_string_list(&state.emoji_recent, 32, 64);
+    out.emoji_favorites = sanitize_string_list(&state.emoji_favorites, 32, 64);
     out.sidebar_width = state.sidebar_width.map(|w| w.min(MAX_WINDOW_DIMENSION));
     out.context_width = state.context_width.map(|w| w.min(MAX_WINDOW_DIMENSION));
 
@@ -390,6 +398,14 @@ pub fn serialize_ui_state(state: &UiState) -> String {
     out.push_str("\n[rail]\n");
     let _ = writeln!(out, "order = {}", format_string_list(&state.rail_order));
 
+    out.push_str("\n[emoji]\n");
+    let _ = writeln!(out, "recent = {}", format_string_list(&state.emoji_recent));
+    let _ = writeln!(
+        out,
+        "favorites = {}",
+        format_string_list(&state.emoji_favorites)
+    );
+
     out.push_str("\n[last_channel]\n");
     if let Some((server_id, channel_id)) = state.last_channel {
         let _ = writeln!(out, "server_id = {server_id}");
@@ -444,6 +460,7 @@ pub fn parse_ui_state(input: &str) -> Result<(UiState, Vec<String>), StoreError>
                 "panels" => Section::Panels,
                 "sections" => Section::Sections,
                 "rail" => Section::Rail,
+                "emoji" => Section::Emoji,
                 "last_channel" => Section::LastChannel,
                 "drafts" => Section::Drafts,
                 _ => {
@@ -516,6 +533,13 @@ pub fn parse_ui_state(input: &str) -> Result<(UiState, Vec<String>), StoreError>
                 "order" => state.rail_order = parse_string_list(value, line_no)?,
                 _ => warnings.push(format!(
                     "unknown key '{key}' in [rail] ignored (line {line_no})"
+                )),
+            },
+            Section::Emoji => match key {
+                "recent" => state.emoji_recent = parse_string_list(value, line_no)?,
+                "favorites" => state.emoji_favorites = parse_string_list(value, line_no)?,
+                _ => warnings.push(format!(
+                    "unknown key '{key}' in [emoji] ignored (line {line_no})"
                 )),
             },
             Section::LastChannel => match key {
@@ -715,6 +739,7 @@ enum Section {
     Panels,
     Sections,
     Rail,
+    Emoji,
     LastChannel,
     Drafts,
     Unknown,

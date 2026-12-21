@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/a11y.css">
+  <link rel="stylesheet" href="styles/emoji.css">
 </head>
 <body>
   <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
@@ -166,6 +167,7 @@
         <div class="zirc-composer">
           <label for="composer-input" class="sr-only" data-i18n="composer.message_label">Wiadomość</label>
           <textarea id="composer-input" class="zirc-composer-input" dir="auto" rows="1" placeholder="Napisz wiadomość…" data-i18n-placeholder="composer.placeholder" autocomplete="off" spellcheck="true" aria-autocomplete="list" aria-controls="autocomplete-popup"></textarea>
+          <button id="btn-open-emoji-picker" class="zirc-icon-btn zirc-composer-emoji" type="button" aria-label="Otwórz wybór emoji" title="Emoji" data-i18n-aria-label="emoji.open_picker" aria-haspopup="dialog" aria-controls="emoji-picker">☺</button>
           <button id="btn-send-message" class="zirc-send-btn" type="button" aria-label="Wyślij wiadomość" data-i18n-aria-label="composer.send_message"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M21 3L3 10l7 3l3 7l8-17zM10 13l5-5"/></svg></button>
         </div>
 
@@ -249,6 +251,14 @@
     <div id="drawer-backdrop" class="zirc-backdrop" aria-hidden="true" hidden></div>
   </div>
 
+  <div id="emoji-picker" class="zirc-emoji-picker" role="dialog" aria-label="Wybierz emoji" data-i18n-aria-label="emoji.picker_title" hidden>
+    <div class="zirc-emoji-picker-head">
+      <input id="emoji-picker-search" class="zirc-input" type="search" placeholder="Szukaj emoji…" data-i18n-placeholder="emoji.search_placeholder" autocomplete="off">
+      <button id="emoji-picker-close" class="zirc-icon-btn" type="button" aria-label="Zamknij" data-i18n-aria-label="common.close">×</button>
+    </div>
+    <div id="emoji-picker-categories" class="zirc-emoji-categories" role="tablist"></div>
+    <div id="emoji-picker-grid" class="zirc-emoji-grid" role="listbox" aria-label="Emoji" data-i18n-aria-label="emoji.grid_label"></div>
+  </div>
   <div id="settings-view" class="zirc-settings-overlay" hidden></div>
   <div id="raw-log-container"></div>
 
@@ -259,6 +269,8 @@
   <script src="js/context-menu.js" defer></script>
   <script src="js/layout.js" defer></script>
   <script src="js/composer.js" defer></script>
+  <script src="js/emoji-catalog.js" defer></script>
+  <script src="js/emoji.js" defer></script>
   <script src="js/chat.js" defer></script>
   <script src="js/onboarding.js" defer></script>
   <script src="js/network-modal.js" defer></script>

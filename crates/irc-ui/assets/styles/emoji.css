@@ -1,0 +1,47 @@
+/* Emoji picker and composer controls; colors use design tokens only. */
+.zirc-message-text.is-jumbo {
+  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 2.25rem;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.zirc-composer-emoji { flex: 0 0 28px; font-size: 18px; }
+.zirc-emoji-picker {
+  position: fixed;
+  right: 220px;
+  bottom: 90px;
+  z-index: 40;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--zirc-border-subtle);
+  border-radius: 12px;
+  background: var(--zirc-bg-elevated);
+  box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+.zirc-emoji-picker[hidden] { display: none; }
+.zirc-emoji-picker-head { display: flex; gap: 8px; padding: 10px; }
+.zirc-emoji-picker-head .zirc-input { flex: 1; }
+.zirc-emoji-categories { display: flex; gap: 6px; padding: 0 10px 8px; }
+.zirc-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(28px, 1fr));
+  gap: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 8px 10px 12px;
+}
+.zirc-emoji-picker-item {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zirc-text-primary);
+  font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 22px;
+  cursor: pointer;
+}
+.zirc-emoji-picker-item:hover,
+.zirc-emoji-picker-item:focus-visible { background: var(--zirc-bg-hover); }

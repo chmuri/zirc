@@ -892,6 +892,8 @@ fn ui_state_file_round_trip_feeds_bounded_startup_snapshot() {
         drafts: loaded.state.drafts.clone(),
         density: loaded.state.density.clone(),
         theme: loaded.state.theme.clone(),
+        emoji_recent: loaded.state.emoji_recent.clone(),
+        emoji_favorites: loaded.state.emoji_favorites.clone(),
     };
     let frames = encode_event_batch_chunked(&EventBatch {
         events: vec![Event::UiStateSnapshot { state: snapshot }],

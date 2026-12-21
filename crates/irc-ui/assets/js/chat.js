@@ -388,6 +388,21 @@
    * All text is inserted with createTextNode() only; channel/mention/URL
    * interactions are emitted as IPC commands and never navigate the WebView.
    */
+  function countEmojiSegments(text) {
+    if (typeof text !== "string" || text.trim().length === 0) return 0;
+    const clean = text.replace(/\s/g, "");
+    if (!clean) return 0;
+    if (typeof Intl === "object" && typeof Intl.Segmenter === "function") {
+      const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+      const segments = Array.from(segmenter.segment(clean), (entry) => entry.segment);
+      if (segments.every((segment) => /\p{Extended_Pictographic}/u.test(segment))) return segments.length;
+      return -1;
+    }
+    const segments = Array.from(clean);
+    if (segments.every((segment) => /\p{Extended_Pictographic}/u.test(segment))) return segments.length;
+    return -1;
+  }
+
   function renderTextSpans(container, spans) {
     if (!Array.isArray(spans)) {
       return;
@@ -514,6 +529,17 @@
     if (!Array.isArray(reactions)) {
       return row;
     }
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "zirc-reaction zirc-reaction-add";
+    add.setAttribute("aria-label", t("chat.reaction_add"));
+    add.appendChild(document.createTextNode("+"));
+    add.addEventListener("click", function () {
+      if (window.zircEmoji && typeof window.zircEmoji.openReactionPicker === "function") {
+        window.zircEmoji.openReactionPicker(msgId);
+      }
+    });
+    row.appendChild(add);
 
     for (let i = 0; i < reactions.length; i += 1) {
       const reaction = reactions[i];
@@ -1336,6 +1362,13 @@
         ? "zirc-message-text zirc-message-action"
         : "zirc-message-text";
       content.setAttribute("dir", "auto");
+      const emojiCount = countEmojiSegments(messageOriginalText(msg));
+      const emojiOptions = window.zircEmoji && typeof window.zircEmoji.getOptions === "function"
+        ? window.zircEmoji.getOptions()
+        : { jumbo: true };
+      if (emojiOptions.jumbo !== false && emojiCount >= 1 && emojiCount <= 3) {
+        content.classList.add("is-jumbo");
+      }
       if (Array.isArray(msg.spans)) {
         renderTextSpans(content, msg.spans);
       } else if (typeof msg.text === "string") {

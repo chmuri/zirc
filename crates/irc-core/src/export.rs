@@ -192,6 +192,9 @@ fn span_kind_label(kind: irc_format::SpanKind) -> &'static str {
         irc_format::SpanKind::Url => "url",
         irc_format::SpanKind::Channel => "channel",
         irc_format::SpanKind::Mention => "mention",
+        irc_format::SpanKind::Emoji => "emoji",
+        irc_format::SpanKind::CustomEmoji => "customEmoji",
+        irc_format::SpanKind::Code => "code",
     }
 }
 

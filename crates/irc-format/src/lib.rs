@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod avatar;
+mod emoji;
 mod parser;
 mod wcag;
 
@@ -13,7 +14,11 @@ use std::borrow::Cow;
 use std::fmt;
 
 pub use avatar::generate_avatar_svg;
-pub use parser::{MAX_FORMAT_INPUT_LEN, parse_formatted, parse_formatted_with_mentions};
+pub use emoji::{EmojiCatalog, EmojiEntry, EmojiLookup};
+pub use parser::{
+    MAX_FORMAT_INPUT_LEN, parse_formatted, parse_formatted_with_mentions,
+    parse_formatted_with_mentions_and_emoji,
+};
 pub use wcag::{
     ThemePalette, contrast_ratio, ensure_min_contrast, hash_nick_fnv1a, min_contrast_for_theme,
     mirc_color, nick_color, normalize_nick, relative_luminance, theme_palette,
@@ -82,6 +87,12 @@ pub enum SpanKind {
     Channel,
     /// Mention of a nickname (`@nick` or active user nick).
     Mention,
+    /// Unicode emoji sequence.
+    Emoji,
+    /// Custom emote; [`TextSpan::text`] contains its `:alias:` fallback.
+    CustomEmoji,
+    /// Literal code span in which emote conversion must not occur.
+    Code,
 }
 
 /// Pure semantic span emitted by the formatter for any UI backend.
@@ -93,6 +104,27 @@ pub struct TextSpan {
     pub text: String,
     /// Formatting flags and optional colors.
     pub style: TextStyle,
+}
+
+/// Presentation options for emoji/emote parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmojiRenderOptions {
+    /// Convert complete `:shortcode:` tokens.
+    pub shortcodes: bool,
+    /// Convert configured ASCII/text emoticons.
+    pub ascii_emoticons: bool,
+    /// Hide entries marked as NSFW in the catalog.
+    pub hide_nsfw: bool,
+}
+
+impl Default for EmojiRenderOptions {
+    fn default() -> Self {
+        Self {
+            shortcodes: true,
+            ascii_emoticons: false,
+            hide_nsfw: true,
+        }
+    }
 }
 
 /// Errors returned by formatting helpers.

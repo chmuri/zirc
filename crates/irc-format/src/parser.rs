@@ -27,6 +27,24 @@ pub fn parse_formatted_with_mentions(
     theme: ThemeId,
     active_nick: Option<&str>,
 ) -> Result<Vec<TextSpan>, FormatError> {
+    parse_formatted_with_mentions_and_emoji(
+        input,
+        theme,
+        active_nick,
+        crate::EmojiRenderOptions::default(),
+    )
+}
+
+/// Parses IRC formatting and optional emoji/emote presentation.
+///
+/// # Errors
+/// Returns [`FormatError::InputTooLong`] if `input.len() > MAX_FORMAT_INPUT_LEN`.
+pub fn parse_formatted_with_mentions_and_emoji(
+    input: &str,
+    theme: ThemeId,
+    active_nick: Option<&str>,
+    emoji_options: crate::EmojiRenderOptions,
+) -> Result<Vec<TextSpan>, FormatError> {
     if input.len() > MAX_FORMAT_INPUT_LEN {
         return Err(FormatError::InputTooLong {
             actual: input.len(),
@@ -52,43 +70,107 @@ pub fn parse_formatted_with_mentions(
         let b = bytes[idx];
         match b {
             0x02 => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style.bold = !style.bold;
                 idx += 1;
             }
             0x1D => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style.italic = !style.italic;
                 idx += 1;
             }
             0x1F => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style.underline = !style.underline;
                 idx += 1;
             }
             0x1E => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style.strikethrough = !style.strikethrough;
                 idx += 1;
             }
             0x11 => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style.monospace = !style.monospace;
                 idx += 1;
             }
             0x16 => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 reverse = !reverse;
                 idx += 1;
             }
             0x0F => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 style = TextStyle::default();
                 reverse = false;
                 idx += 1;
             }
             0x03 => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 let (fg, bg, consumed) = parse_mirc_color_seq(&bytes[idx + 1..]);
                 match (fg, bg) {
                     (None, None) if consumed == 0 => {
@@ -114,7 +196,15 @@ pub fn parse_formatted_with_mentions(
                 idx += 1 + consumed;
             }
             0x04 => {
-                flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+                flush_text(
+                    &mut spans,
+                    &mut buf,
+                    style,
+                    reverse,
+                    theme,
+                    active_nick,
+                    emoji_options,
+                );
                 let (fg, bg, consumed) = parse_hex_color_seq(&bytes[idx + 1..]);
                 if consumed == 0 {
                     style.fg = None;
@@ -144,7 +234,15 @@ pub fn parse_formatted_with_mentions(
         }
     }
 
-    flush_text(&mut spans, &mut buf, style, reverse, theme, active_nick);
+    flush_text(
+        &mut spans,
+        &mut buf,
+        style,
+        reverse,
+        theme,
+        active_nick,
+        emoji_options,
+    );
     Ok(spans)
 }
 
@@ -234,12 +332,13 @@ fn flush_text(
     reverse: bool,
     theme: ThemeId,
     active_nick: Option<&str>,
+    emoji_options: crate::EmojiRenderOptions,
 ) {
     if buf.is_empty() {
         return;
     }
     let effective = resolve_style(style, reverse, theme);
-    tokenize_into(spans, buf, effective, active_nick);
+    tokenize_into(spans, buf, effective, active_nick, emoji_options);
     buf.clear();
 }
 
@@ -248,6 +347,7 @@ fn tokenize_into(
     text: &str,
     style: TextStyle,
     active_nick: Option<&str>,
+    emoji_options: crate::EmojiRenderOptions,
 ) {
     let mut plain = String::new();
     let mut i = 0usize;
@@ -255,6 +355,86 @@ fn tokenize_into(
 
     while i < bytes.len() {
         let rest = &text[i..];
+
+        if emoji_options.shortcodes && rest.starts_with(':') && is_token_boundary_before(text, i) {
+            if let Some(end) = rest[1..].find(':').map(|relative| relative + 1) {
+                let alias = &rest[1..end];
+                if !alias.is_empty()
+                    && alias.len() <= 64
+                    && alias
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'+'))
+                    && is_token_boundary_after(rest, end + 1)
+                {
+                    if let Some(entry) = crate::EmojiCatalog::lookup(alias) {
+                        if !emoji_options.hide_nsfw || !entry.nsfw {
+                            push_span(spans, SpanKind::Text, &mut plain, style);
+                            spans.push(TextSpan {
+                                kind: SpanKind::Emoji,
+                                text: entry.sequence.to_owned(),
+                                style,
+                            });
+                            i += end + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+
+        if emoji_options.ascii_emoticons {
+            let ascii = [
+                ("(╯°□°）╯︵ ┻━┻", "(╯°□°）╯︵ ┻━┻"),
+                ("¯\\_(ツ)_/¯", "¯\\_(ツ)_/¯"),
+                (":-)", ":-)"),
+                (":)", ":)"),
+                (":-(", ":-("),
+                (":(", ":("),
+                (":-D", ":-D"),
+                (":D", ":D"),
+                (";-)", ";-)"),
+                (";)", ";)"),
+                (":-P", ":-P"),
+                (":P", ":P"),
+                ("XD", "XD"),
+                ("xD", "xD"),
+                ("<3", "<3"),
+                ("</3", "</3"),
+                (":*", ":*"),
+                ("B)", "B)"),
+                ("O:)", "O:)"),
+                (">:)", ">:)"),
+            ];
+            let mut matched: Option<(usize, &str)> = None;
+            for &(surface, _) in &ascii {
+                if rest.starts_with(surface)
+                    && is_token_boundary_before(text, i)
+                    && is_token_boundary_after(rest, surface.len())
+                {
+                    let len = surface.len();
+                    if matched.is_none_or(|(old_len, _)| len > old_len) {
+                        matched = Some((len, surface));
+                    }
+                }
+            }
+            if let Some((len, surface)) = matched {
+                if !(rest.starts_with(r"C:\") || rest.starts_with("/usr/bin/"))
+                    && !is_in_url(text, i)
+                    && !is_in_email(text, i)
+                    && !is_in_time(text, i)
+                    && !is_in_code_span(text, i)
+                {
+                    push_span(spans, SpanKind::Text, &mut plain, style);
+                    spans.push(TextSpan {
+                        kind: SpanKind::Text,
+                        text: surface.to_owned(),
+                        style,
+                    });
+                    i += len;
+                    continue;
+                }
+            }
+        }
 
         // 1. URLs: http:// or https://
         if (rest.starts_with("http://") || rest.starts_with("https://"))
@@ -357,6 +537,66 @@ fn is_token_boundary_before(text: &str, idx: usize) -> bool {
         .chars()
         .next_back()
         .is_none_or(|c| !c.is_alphanumeric() && c != '_' && c != '-')
+}
+
+fn is_in_url(text: &str, idx: usize) -> bool {
+    let prefix = &text[..idx];
+    prefix
+        .rsplit_once(|ch: char| ch.is_whitespace())
+        .is_some_and(|(_, last)| {
+            last.starts_with("http://")
+                || last.starts_with("https://")
+                || last.starts_with("ftp://")
+        })
+        || prefix.rsplit_once(|ch: char| ch.is_whitespace()).is_none()
+            && (prefix.starts_with("http://")
+                || prefix.starts_with("https://")
+                || prefix.starts_with("ftp://"))
+}
+
+fn is_in_email(text: &str, idx: usize) -> bool {
+    let prefix = &text[..idx];
+    let Some(last_start) = prefix.rfind(|ch: char| ch.is_whitespace()) else {
+        return prefix.contains('@') && prefix.find('@').is_some_and(|at| at > 0);
+    };
+    prefix[last_start + 1..].contains('@')
+}
+
+fn is_in_time(text: &str, idx: usize) -> bool {
+    let prefix = &text[..idx];
+    let start = prefix
+        .rfind(|ch: char| ch.is_whitespace())
+        .map_or(0, |pos| pos + 1);
+    prefix.as_bytes()[start..]
+        .iter()
+        .filter(|b| **b == b':')
+        .count()
+        > 0
+        && prefix[start..]
+            .chars()
+            .all(|ch| ch.is_ascii_digit() || ch == ':')
+}
+
+fn is_in_code_span(text: &str, idx: usize) -> bool {
+    let before = &text[..idx];
+    let mut backticks = 0usize;
+    let mut fences = 0usize;
+    let mut chars = before.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '`' {
+            let mut run = 1usize;
+            while chars.peek() == Some(&'`') {
+                chars.next();
+                run += 1;
+            }
+            if run >= 3 {
+                fences ^= 1;
+            } else {
+                backticks ^= 1;
+            }
+        }
+    }
+    backticks != 0 || fences != 0
 }
 
 fn is_token_boundary_after(text: &str, idx: usize) -> bool {

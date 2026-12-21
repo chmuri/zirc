@@ -42,7 +42,7 @@ use irc_store::{
     prune_logs, sanitize_draft, sanitize_path_component, save_ui_state, write_atomic,
 };
 
-use crate::assets::get_asset;
+use crate::assets::{get_asset, get_custom_emoji_asset};
 use crate::bridge::UiBridge;
 use crate::config_adapter::{
     FileConfigSink, SettingsMeta, StartupConfig, load_startup_config, to_ui_settings,
@@ -723,6 +723,8 @@ fn to_core_ui_state_snapshot(state: &UiState) -> UiStateSnapshot {
         drafts: state.drafts.clone(),
         density: state.density.clone(),
         theme: state.theme.clone(),
+        emoji_recent: state.emoji_recent.clone(),
+        emoji_favorites: state.emoji_favorites.clone(),
     }
 }
 
@@ -792,6 +794,28 @@ impl UiStateController {
         if let Some(order) = &patch.rail_order {
             if &self.state.rail_order != order {
                 self.state.rail_order = order.clone();
+                changed = true;
+            }
+        }
+        if let Some(recent) = &patch.emoji_recent {
+            if &self.state.emoji_recent != recent {
+                self.state.emoji_recent = recent
+                    .iter()
+                    .take(32)
+                    .filter(|alias| alias.len() <= 64)
+                    .cloned()
+                    .collect();
+                changed = true;
+            }
+        }
+        if let Some(favorites) = &patch.emoji_favorites {
+            if &self.state.emoji_favorites != favorites {
+                self.state.emoji_favorites = favorites
+                    .iter()
+                    .take(32)
+                    .filter(|alias| alias.len() <= 64)
+                    .cloned()
+                    .collect();
                 changed = true;
             }
         }
@@ -936,6 +960,34 @@ fn build_startup_batch(
     ui_state: &UiState,
     meta: &SettingsMeta,
 ) -> EventBatch {
+    let mut packs = Vec::new();
+    let store_paths = irc_store::StorePaths::resolve();
+    if let Ok(loaded_packs) = irc_store::load_emoji_packs(&store_paths) {
+        for pack in loaded_packs.iter().take(16) {
+            let mut entries = Vec::new();
+            for (index, emote) in pack.emotes.iter().take(256).enumerate() {
+                let opaque = format!(
+                    "{}-{}",
+                    pack.id,
+                    irc_format::hash_nick_fnv1a(&emote.alias) & 0xffff_ffff
+                );
+                entries.push(irc_core::CustomEmojiEntrySnapshot {
+                    id: format!("{opaque}-{index}"),
+                    alias: emote.alias.clone(),
+                    label: emote.alias.replace('_', " "),
+                    mime: "application/x-zirc-custom".to_owned(),
+                    nsfw: pack.nsfw || emote.nsfw,
+                });
+            }
+            packs.push(irc_core::CustomEmojiPackSnapshot {
+                id: pack.id.clone(),
+                name: pack.name.clone(),
+                nsfw: pack.nsfw,
+                entries,
+            });
+        }
+    }
+
     let mut events = vec![
         CoreEvent::UiConfigSnapshot {
             theme: config.appearance.theme.clone(),
@@ -950,6 +1002,7 @@ fn build_startup_batch(
         CoreEvent::SettingsSnapshot {
             settings: Box::new(to_ui_settings(config, meta)),
         },
+        CoreEvent::CustomEmojiPacksSnapshot { packs },
     ];
 
     for profile in profiles {
@@ -1753,7 +1806,20 @@ fn protocol_response(request: &Request<Vec<u8>>) -> Response<Cow<'static, [u8]>>
                 text_response(StatusCode::INTERNAL_SERVER_ERROR, b"Internal Server Error")
             })
         }
-        Err(_) => text_response(StatusCode::NOT_FOUND, b"Not Found"),
+        Err(_) => match get_custom_emoji_asset(&uri) {
+            Ok(asset) => {
+                let built = Response::builder()
+                    .status(StatusCode::OK)
+                    .header("Content-Type", asset.content_type)
+                    .header("Content-Security-Policy", CSP_HEADER)
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(Cow::Owned(asset.bytes));
+                built.unwrap_or_else(|_| {
+                    text_response(StatusCode::INTERNAL_SERVER_ERROR, b"Internal Server Error")
+                })
+            }
+            Err(_) => text_response(StatusCode::NOT_FOUND, b"Not Found"),
+        },
     }
 }
 
@@ -2194,6 +2260,8 @@ mod tests {
             collapsed_sections: Some(vec!["dms".to_owned()]),
             rail_order: Some(vec!["libera".to_owned()]),
             last_channel: Some(Some((ServerId(1), irc_core::ChannelId(42)))),
+            emoji_recent: None,
+            emoji_favorites: None,
         };
         controller.apply_patch(&patch, start);
         assert!(controller.dirty);

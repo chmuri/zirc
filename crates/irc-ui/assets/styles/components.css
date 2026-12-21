@@ -2996,6 +2996,11 @@ button.zirc-reply-preview:focus-visible {
 }
 
 /* Reaction pills and quick switcher options */
+.zirc-reaction-add {
+  border-style: dashed;
+  font-weight: 700;
+  min-width: 28px;
+}
 .zirc-reaction:hover,
 .zirc-reaction:focus-visible {
   border-color: var(--zirc-accent);

@@ -1,6 +1,8 @@
 # Rust / Cargo build outputs
 /target/
 tasks/
+!/tasks/
+!/tasks/*.md
 AGENTS.md
 docs/
 **/*.rs.bk

@@ -52,6 +52,8 @@ fn sample_state() -> UiState {
         drafts,
         density: Some("compact".to_owned()),
         theme: Some("slate".to_owned()),
+        emoji_recent: Vec::new(),
+        emoji_favorites: Vec::new(),
     }
 }
 

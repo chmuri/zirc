@@ -79,6 +79,9 @@
         nick_colors: true,
         avatars: true,
         panel_visibility: "both",
+        jumbo_emoji: true,
+        emoji_style: "system",
+        skin_tone: "none",
       },
       messages: {
         highlights: [],
@@ -86,6 +89,8 @@
         enter_mode: "enter-to-send",
         long_message_mode: "auto-split",
         mirc_colors: true,
+        auto_ascii_emotes: false,
+        show_nsfw_emotes: false,
         ignored: [],
         default_part: "",
         default_quit: "",
@@ -557,6 +562,18 @@
     );
     add(
       "appearance",
+      "appearance-jumbo-emoji",
+      function () { return t("settings.appearance.jumbo_emoji.label"); },
+      function () { return t("settings.appearance.jumbo_emoji.desc"); }
+    );
+    add(
+      "appearance",
+      "appearance-skin-tone",
+      function () { return t("settings.appearance.skin_tone.label"); },
+      function () { return t("settings.appearance.skin_tone.desc"); }
+    );
+    add(
+      "appearance",
       "appearance-panel-visibility",
       function () {
         return t("settings.appearance.panel_visibility.label");
@@ -635,6 +652,18 @@
       function () {
         return t("settings.messages.mirc_colors.desc");
       }
+    );
+    add(
+      "messages",
+      "messages-auto-ascii-emotes",
+      function () { return t("settings.messages.auto_ascii_emotes.label"); },
+      function () { return t("settings.messages.auto_ascii_emotes.desc"); }
+    );
+    add(
+      "messages",
+      "messages-show-nsfw-emotes",
+      function () { return t("settings.messages.show_nsfw_emotes.label"); },
+      function () { return t("settings.messages.show_nsfw_emotes.desc"); }
     );
     add(
       "messages",
@@ -1484,6 +1513,37 @@
         sendPatch({ appearance: { avatars: value } });
       },
     });
+    appendToggle(panel, {
+      id: "appearance-jumbo-emoji",
+      label: function () { return t("settings.appearance.jumbo_emoji.label"); },
+      desc: function () { return t("settings.appearance.jumbo_emoji.desc"); },
+      value: view.appearance.jumbo_emoji,
+      onChange: function (value) {
+        view.appearance.jumbo_emoji = value;
+        sendPatch({ appearance: { jumbo_emoji: value } });
+        if (window.zircEmoji && typeof window.zircEmoji.setOptions === "function") {
+          window.zircEmoji.setOptions({ jumbo: value });
+        }
+      },
+    });
+    appendSelect(panel, {
+      id: "appearance-skin-tone",
+      label: function () { return t("settings.appearance.skin_tone.label"); },
+      desc: function () { return t("settings.appearance.skin_tone.desc"); },
+      value: view.appearance.skin_tone,
+      options: [
+        option("none", function () { return t("settings.skin.none"); }),
+        option("light", function () { return t("settings.skin.light"); }),
+        option("medium-light", function () { return t("settings.skin.medium_light"); }),
+        option("medium", function () { return t("settings.skin.medium"); }),
+        option("medium-dark", function () { return t("settings.skin.medium_dark"); }),
+        option("dark", function () { return t("settings.skin.dark"); }),
+      ],
+      onChange: function (value) {
+        view.appearance.skin_tone = value;
+        sendPatch({ appearance: { skin_tone: value } });
+      },
+    });
     appendSelect(panel, {
       id: "appearance-panel-visibility",
       label: function () {
@@ -1882,6 +1942,32 @@
       },
       maxItemLength: 256,
       maxItems: 128,
+    });
+    appendToggle(panel, {
+      id: "messages-auto-ascii-emotes",
+      label: function () { return t("settings.messages.auto_ascii_emotes.label"); },
+      desc: function () { return t("settings.messages.auto_ascii_emotes.desc"); },
+      value: view.messages.auto_ascii_emotes,
+      onChange: function (value) {
+        view.messages.auto_ascii_emotes = value;
+        sendPatch({ messages: { auto_ascii_emotes: value } });
+        if (window.zircEmoji && typeof window.zircEmoji.setOptions === "function") {
+          window.zircEmoji.setOptions({ autoAscii: value });
+        }
+      },
+    });
+    appendToggle(panel, {
+      id: "messages-show-nsfw-emotes",
+      label: function () { return t("settings.messages.show_nsfw_emotes.label"); },
+      desc: function () { return t("settings.messages.show_nsfw_emotes.desc"); },
+      value: view.messages.show_nsfw_emotes,
+      onChange: function (value) {
+        view.messages.show_nsfw_emotes = value;
+        sendPatch({ messages: { show_nsfw_emotes: value } });
+        if (window.zircEmoji && typeof window.zircEmoji.setOptions === "function") {
+          window.zircEmoji.setOptions({ showNsfw: value });
+        }
+      },
     });
     appendIgnoredListEditor(panel, "messages-ignored");
     appendToggle(panel, {
