@@ -220,6 +220,12 @@ fn apply_messages(target: &mut MessagesConfig, patch: &MessagesPatch) {
     if let Some(value) = patch.mirc_colors {
         target.mirc_colors = value;
     }
+    if let Some(value) = patch.auto_ascii_emotes {
+        target.auto_ascii_emotes = value;
+    }
+    if let Some(value) = patch.show_nsfw_emotes {
+        target.show_nsfw_emotes = value;
+    }
     if let Some(value) = &patch.ignored {
         target.ignored = value.clone();
     }

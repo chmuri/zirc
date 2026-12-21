@@ -1147,8 +1147,10 @@ fn push_settings_snapshot(out: &mut String, settings: &UiSettingsView) {
     push_json_string(out, &settings.messages.long_message_mode);
     let _ = write!(
         out,
-        ",\"mirc_colors\":{},\"ignored\":",
-        settings.messages.mirc_colors
+        ",\"mirc_colors\":{},\"auto_ascii_emotes\":{},\"show_nsfw_emotes\":{},\"ignored\":",
+        settings.messages.mirc_colors,
+        settings.messages.auto_ascii_emotes,
+        settings.messages.show_nsfw_emotes
     );
     push_string_array(out, &settings.messages.ignored);
     out.push_str(",\"default_part\":");
