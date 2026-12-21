@@ -983,6 +983,7 @@ struct ServerSlot {
     deferred_registered: Option<(ConnectionState, Instant)>,
     /// Optional non-blocking chat logging hook shared across all servers.
     log_sink: Option<Arc<dyn LogSink>>,
+    hydrated_logs: HashSet<ChannelId>,
     /// Last time a `/list` request was sent, used to throttle repeated requests.
     last_list_at: Option<Instant>,
     /// Accumulated `RPL_LIST` entries while a `LIST` request is in flight.
@@ -1004,6 +1005,7 @@ impl ServerSlot {
             id,
             config,
             log_sink,
+            hydrated_logs: HashSet::new(),
             runtime: RuntimeOptions::default(),
             network: NetworkState::new(id),
             session: None,
@@ -7422,7 +7424,7 @@ fn handle_history_window(
                 messages = window.messages;
                 has_more_before = window.has_more_before;
             }
-            if messages.is_empty() {
+            if slot.hydrated_logs.insert(channel_id) {
                 let target = slot
                     .network
                     .channels
@@ -7439,8 +7441,22 @@ fn handle_history_window(
                     .unwrap_or_default();
                 if !lines.is_empty() {
                     let mapping = slot.network.isupport.casemapping;
+                    let live_existing = slot
+                        .scrollbacks
+                        .get(&channel_id)
+                        .map(|buf| buf.latest_window(DEFAULT_MAX_MESSAGES).messages)
+                        .unwrap_or_default();
+                    let live_keys: HashSet<(u64, String)> = live_existing
+                        .iter()
+                        .map(|m| (m.timestamp_ms, m.sender.clone()))
+                        .collect();
+                    let mut hydrated_buf = ScrollbackBuffer::new(DEFAULT_MAX_MESSAGES);
                     for line in lines {
                         if let Some((ts_ms, sender, kind, text)) = parse_log_line(&line) {
+                            if !live_keys.is_empty() && live_keys.contains(&(ts_ms, sender.clone()))
+                            {
+                                continue;
+                            }
                             let Ok(spans) = parse_formatted_with_mentions(
                                 &text,
                                 slot.theme,
@@ -7449,7 +7465,6 @@ fn handle_history_window(
                                 continue;
                             };
                             let sender_key = NickKey::normalize(&sender, mapping);
-                            let prev = prev_meta_from_buffer(slot, channel_id);
                             let view = build_message_view(
                                 slot,
                                 channel_id,
@@ -7460,19 +7475,18 @@ fn handle_history_window(
                                 None,
                                 ts_ms,
                                 None,
-                                prev.as_ref(),
+                                None,
                             );
-                            slot.scrollbacks
-                                .entry(channel_id)
-                                .or_insert_with(|| ScrollbackBuffer::new(DEFAULT_MAX_MESSAGES))
-                                .push_back(view);
+                            hydrated_buf.push_back(view);
                         }
                     }
-                    if let Some(buffer) = slot.scrollbacks.get(&channel_id) {
-                        let window = buffer.latest_window(limit);
-                        messages = window.messages;
-                        has_more_before = window.has_more_before;
+                    for live in live_existing {
+                        hydrated_buf.push_back(live);
                     }
+                    let window = hydrated_buf.latest_window(limit);
+                    messages = window.messages;
+                    has_more_before = window.has_more_before;
+                    slot.scrollbacks.insert(channel_id, hydrated_buf);
                 }
             }
         }

@@ -391,6 +391,8 @@ pub struct HistoryConfig {
     pub per_network: BTreeMap<String, HistoryOverride>,
     /// Default export format (`txt`, `json`, `markdown`).
     pub export_format: String,
+    /// Maximum number of recent log lines loaded into a channel on open.
+    pub history_lines: usize,
 }
 
 impl Default for HistoryConfig {
@@ -400,6 +402,7 @@ impl Default for HistoryConfig {
             retention_days: 30,
             per_network: BTreeMap::new(),
             export_format: "txt".to_owned(),
+            history_lines: 5000,
         }
     }
 }

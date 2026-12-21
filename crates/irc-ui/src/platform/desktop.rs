@@ -570,10 +570,35 @@ impl LogSink for StoreLogSink {
     }
 
     fn load_recent(&self, network: &str, target: &str, limit: usize) -> Vec<String> {
-        if limit == 0 || self.logs_dir.as_os_str().is_empty() {
+        let configured = self
+            .history
+            .lock()
+            .map(|h| h.history_lines)
+            .unwrap_or(5000);
+        let max_lines = if configured == 0 { 0 } else { limit.min(configured) };
+        if max_lines == 0 || self.logs_dir.as_os_str().is_empty() {
             return Vec::new();
         }
-        let dir = self.logs_dir.join(network).join(target);
+        let net_dir = self.logs_dir.join(network);
+        let exact_dir = net_dir.join(target);
+        let dir = if exact_dir.is_dir() {
+            exact_dir
+        } else if let Ok(net_entries) = std::fs::read_dir(&net_dir) {
+            let target_lower = target.to_ascii_lowercase();
+            match net_entries
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .find(|p| {
+                    p.is_dir()
+                        && p.file_name()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|name| name.to_ascii_lowercase() == target_lower)
+                }) {
+                Some(found) => found,
+                None => return Vec::new(),
+            }
+        } else {
+            return Vec::new();
+        };
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return Vec::new();
         };
@@ -583,28 +608,66 @@ impl LogSink for StoreLogSink {
             .collect();
         files.sort();
 
+        // Bounded tail read budget per file (~256 bytes/line, clamped 128 KiB..=4 MiB).
+        let max_tail_bytes: u64 = (max_lines as u64)
+            .saturating_mul(256)
+            .clamp(128 * 1024, 4 * 1024 * 1024);
+
         let mut collected = Vec::new();
         for path in files.into_iter().rev() {
-            if collected.len() >= limit {
+            if collected.len() >= max_lines {
                 break;
             }
-            let Ok(content) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            let mut file_lines: Vec<String> = content
-                .lines()
-                .filter(|line| !line.is_empty())
-                .map(ToOwned::to_owned)
-                .collect();
-            let needed = limit - collected.len();
-            if file_lines.len() > needed {
-                file_lines.drain(..file_lines.len() - needed);
-            }
+            let needed = max_lines - collected.len();
+            let mut file_lines = read_tail_lines(&path, max_tail_bytes, needed);
             file_lines.append(&mut collected);
             collected = file_lines;
         }
         collected
     }
+}
+
+/// Reads at most the last `max_lines` non-empty lines from the tail of `path`,
+/// seeking at most `max_tail_bytes` from EOF to avoid loading huge files into RAM.
+fn read_tail_lines(path: &Path, max_tail_bytes: u64, max_lines: usize) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    if max_lines == 0 || max_tail_bytes == 0 {
+        return Vec::new();
+    }
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(meta) = file.metadata() else {
+        return Vec::new();
+    };
+    let len = meta.len();
+    let start = len.saturating_sub(max_tail_bytes);
+    if start > 0 && file.seek(SeekFrom::Start(start)).is_err() {
+        return Vec::new();
+    }
+    let mut buf = Vec::with_capacity((len - start) as usize);
+    if file.read_to_end(&mut buf).is_err() {
+        return Vec::new();
+    }
+    // Drop a potentially truncated leading line when we sought into the middle of the file.
+    let slice = if start > 0 {
+        match buf.iter().position(|&b| b == b'\n') {
+            Some(pos) => &buf[pos + 1..],
+            None => return Vec::new(),
+        }
+    } else {
+        &buf[..]
+    };
+    let text = String::from_utf8_lossy(slice);
+    let mut lines: Vec<String> = text
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(ToOwned::to_owned)
+        .collect();
+    if lines.len() > max_lines {
+        lines.drain(..lines.len() - max_lines);
+    }
+    lines
 }
 
 /// Export adapter writing UTF-8 channel transcripts atomically under

@@ -512,6 +512,7 @@ pub fn serialize_config(config: &AppConfig) -> String {
         "export_format = {}",
         format_quoted(&config.history.export_format)
     );
+    let _ = writeln!(out, "history_lines = {}", config.history.history_lines);
     for (network, over) in &config.history.per_network {
         out.push('\n');
         let _ = writeln!(out, "[history.network.{network}]");
@@ -897,6 +898,10 @@ pub fn parse_config(input: &str) -> Result<ParsedConfig, StoreError> {
                     config.history.retention_days = parse_u32(value, line_no, "retention_days")?;
                 }
                 "export_format" => config.history.export_format = parse_string(value, line_no)?,
+                "history_lines" => {
+                    config.history.history_lines =
+                        parse_u32(value, line_no, "history_lines")? as usize;
+                }
                 _ => warnings.push(ConfigWarning {
                     line: line_no,
                     message: format!("unknown key '{key}' in [history] ignored"),
@@ -1317,6 +1322,7 @@ mod tests {
                 retention_days: 90,
                 per_network,
                 export_format: "markdown".to_owned(),
+                history_lines: 5000,
             },
             privacy: PrivacyConfig {
                 proxy: Some(ProxyConfig {
