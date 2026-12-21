@@ -2922,14 +2922,14 @@ button.zirc-reply-preview:focus-visible {
 }
 
 /* Inputs: consistent token-driven focus ring */
-.zirc-input:focus-visible,
-.zirc-composer-input:focus-visible {
+.zirc-input:focus-visible {
   outline: var(--zirc-focus-width, 2px) solid var(--zirc-focus-ring);
   outline-offset: var(--zirc-focus-offset, 2px);
+  border-color: var(--zirc-accent);
 }
 
-.zirc-input:focus-visible {
-  border-color: var(--zirc-accent);
+.zirc-composer-input:focus-visible {
+  outline: none;
 }
 
 .zirc-composer:focus-within {
