@@ -323,7 +323,8 @@
   }
 
   function clearChildren(node) {
-    while (node && node.firstChild) node.removeChild(node.firstChild);
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
   }
 
   function asId(value) {
@@ -3834,7 +3835,7 @@
     if (state.dom.panel) {
       state.dom.panel.setAttribute(
         "aria-labelledby",
-        "settings-tab-" + (state.query ? state.activeSection : state.activeSection)
+        "settings-tab-" + state.activeSection
       );
     }
   }

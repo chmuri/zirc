@@ -127,7 +127,7 @@
       viewport.height - height - VIEWPORT_MARGIN
     );
 
-    let left = isPoint ? rect.left : rect.left;
+    let left = rect.left;
     let top = isPoint ? rect.top : rect.bottom + 2;
     if (!isPoint && top + height > viewport.height - VIEWPORT_MARGIN) {
       const above = rect.top - height - 2;
