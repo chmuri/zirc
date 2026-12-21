@@ -18,7 +18,7 @@ use dioxus_desktop::muda::{MenuEvent, MenuId};
 use dioxus_desktop::tao::event::{Event, WindowEvent};
 use dioxus_desktop::tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use dioxus_desktop::tao::monitor::MonitorHandle;
-use dioxus_desktop::tao::window::{Window, WindowBuilder};
+use dioxus_desktop::tao::window::{Icon, Window, WindowBuilder};
 use dioxus_desktop::trayicon::{MouseButton, MouseButtonState, TrayIconEvent};
 use dioxus_desktop::wry::http::{Request, Response, StatusCode};
 use dioxus_desktop::wry::{WebContext, WebViewBuilder};
@@ -1120,6 +1120,11 @@ fn shutdown_application(
 /// loop cannot be initialized.
 pub fn run() -> Result<(), UiError> {
     let mut builder = EventLoopBuilder::<UserEvent>::with_user_event();
+    #[cfg(unix)]
+    {
+        use dioxus_desktop::tao::platform::unix::EventLoopBuilderExtUnix;
+        builder.with_app_id("org.zirc.Zirc");
+    }
     let event_loop = builder.build();
     let proxy = event_loop.create_proxy();
 
@@ -1175,6 +1180,7 @@ pub fn run() -> Result<(), UiError> {
     );
     let mut window_builder = WindowBuilder::new()
         .with_title(WINDOW_TITLE)
+        .with_window_icon(build_window_icon())
         .with_inner_size(LogicalSize::new(placement.width, placement.height))
         .with_min_inner_size(LogicalSize::new(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT));
     if let Some((x, y)) = placement.position {
@@ -1979,6 +1985,80 @@ fn json_string_field(frame: &str, key: &str) -> Option<String> {
     }
 
     None
+}
+
+/// Renders a crisp 64x64 RGBA window icon matching `packaging/icons/org.zirc.Zirc.svg`
+/// without any external image-decoding dependencies.
+fn build_window_icon() -> Option<Icon> {
+    const SIZE: u32 = 64;
+    let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
+
+    let blend = |dst: &mut [u8], r: u8, g: u8, b: u8, a: f32| {
+        let a = a.clamp(0.0, 1.0);
+        if a <= 0.0 {
+            return;
+        }
+        let inv = 1.0 - a;
+        dst[0] = (r as f32 * a + dst[0] as f32 * inv).round() as u8;
+        dst[1] = (g as f32 * a + dst[1] as f32 * inv).round() as u8;
+        dst[2] = (b as f32 * a + dst[2] as f32 * inv).round() as u8;
+        dst[3] = (255.0 * (a + (dst[3] as f32 / 255.0) * inv)).round() as u8;
+    };
+
+    let dist_seg = |px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32| -> f32 {
+        let vx = bx - ax;
+        let vy = by - ay;
+        let len2 = vx * vx + vy * vy;
+        let t = if len2 > 0.0 {
+            (((px - ax) * vx + (py - ay) * vy) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let cx = ax + t * vx;
+        let cy = ay + t * vy;
+        ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
+    };
+
+    let rounded_box_sdf = |px: f32, py: f32, half: f32, radius: f32| -> f32 {
+        let qx = (px - 64.0).abs() - (half - radius);
+        let qy = (py - 64.0).abs() - (half - radius);
+        let ox = qx.max(0.0);
+        let oy = qy.max(0.0);
+        (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - radius
+    };
+
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            // Sample in 128x128 SVG coordinate space.
+            let px = (x as f32 + 0.5) * 2.0;
+            let py = (y as f32 + 0.5) * 2.0;
+            let idx = ((y * SIZE + x) * 4) as usize;
+            let pixel = &mut rgba[idx..idx + 4];
+
+            // Outer rounded rect (x=8..120, rx=28) with stroke #5B9BFF (6px) and fill #1E222B.
+            let d_rect = rounded_box_sdf(px, py, 56.0, 28.0);
+            let outer_cov = (1.5 - d_rect).clamp(0.0, 1.0);
+            if outer_cov > 0.0 {
+                blend(pixel, 0x1E, 0x22, 0x2B, outer_cov);
+                let stroke_cov = (3.5 - d_rect.abs()).clamp(0.0, 1.0);
+                blend(pixel, 0x5B, 0x9B, 0xFF, stroke_cov);
+            }
+
+            // "Z" stroke: M36 42 H92 L46 86 H92 (stroke-width=11, round caps).
+            let d_z = dist_seg(px, py, 36.0, 42.0, 92.0, 42.0)
+                .min(dist_seg(px, py, 92.0, 42.0, 46.0, 86.0))
+                .min(dist_seg(px, py, 46.0, 86.0, 92.0, 86.0));
+            let z_cov = (6.0 - d_z).clamp(0.0, 1.0);
+            blend(pixel, 0xED, 0xF1, 0xF7, z_cov);
+
+            // Green status dot: cx=96 cy=36 r=8 (#3DD68C).
+            let d_dot = ((px - 96.0).powi(2) + (py - 36.0).powi(2)).sqrt() - 8.0;
+            let dot_cov = (1.0 - d_dot).clamp(0.0, 1.0);
+            blend(pixel, 0x3D, 0xD6, 0x8C, dot_cov);
+        }
+    }
+
+    Icon::from_rgba(rgba, SIZE, SIZE).ok()
 }
 
 #[cfg(test)]
