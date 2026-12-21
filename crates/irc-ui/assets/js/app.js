@@ -2626,7 +2626,6 @@
       state.historyMode.delete(key);
       setHistoryLoading(key, false);
       state.historyHasMoreBefore.set(key, hasMoreBefore);
-      state.historyLoaded.add(key);
       if (state.loadingConversationKey === key) state.loadingConversationKey = null;
     }
 
@@ -2665,6 +2664,7 @@
     }
     if (!state.chatView) return;
     if (!isActiveConversation(serverId, channelId)) return;
+    if (key) state.historyLoaded.add(key);
     syncComposerConversation(serverId, channelId);
     const view = state.chatView;
     if (mode === "replace") {
