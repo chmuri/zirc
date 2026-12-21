@@ -34,6 +34,12 @@ impl StorePaths {
         self.config_dir.join("config.conf")
     }
 
+    /// Default path to the persisted UI state file (`state_dir/ui-state.conf`).
+    #[must_use]
+    pub fn ui_state_file(&self) -> PathBuf {
+        self.state_dir.join("ui-state.conf")
+    }
+
     /// Default directory for chat log files.
     #[must_use]
     pub fn logs_dir(&self) -> PathBuf {
@@ -113,6 +119,10 @@ mod tests {
         assert_eq!(
             paths.config_file(),
             PathBuf::from("/tmp/custom-zirc/config/config.conf")
+        );
+        assert_eq!(
+            paths.ui_state_file(),
+            PathBuf::from("/tmp/custom-zirc/state/ui-state.conf")
         );
         assert_eq!(
             paths.logs_dir(),

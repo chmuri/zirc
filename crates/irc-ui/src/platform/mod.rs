@@ -4,3 +4,5 @@
 //! (tao + wry) window. Other targets fall back to the headless host.
 
 pub mod desktop;
+pub mod notify;
+pub mod tray;

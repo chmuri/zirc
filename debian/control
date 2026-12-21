@@ -29,6 +29,7 @@ Architecture: any
 Depends:
  ${misc:Depends},
  ${shlibs:Depends},
+Suggests: libsecret-tools
 Description: Modern, accessible IRCv3 desktop client written in Rust (Dioxus)
  zirc is a lightweight, modern IRCv3 client designed as a spiritual successor
  to HexChat with a clean, Slack-like four-zone interface, WCAG 2.2 AA

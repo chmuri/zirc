@@ -2,6 +2,7 @@
 
 use irc_format::{
     MAX_FORMAT_INPUT_LEN, ThemeId, escape_html, parse_formatted, sanitize_external_url,
+    sanitize_remote_text,
 };
 
 struct XorShift64 {
@@ -53,6 +54,18 @@ fn fuzz_20k_mutated_format_strings_escape_100_percent() {
         "data:text/html,xss",
         "https://example.org/a",
         "http://example.org/\u{202E}evil",
+        "\x1B[31m",
+        "\x1B[2J",
+        "\x1B]0;title\x07",
+        "\x1B",
+        "\u{202E}",
+        "\u{2066}",
+        "\x07",
+        "\x7F",
+        "\u{0085}",
+        "\t",
+        "👨‍👩‍👧‍👦",
+        "❤️",
         "#chan",
         "@alice",
         "zażółć",
@@ -77,11 +90,112 @@ fn fuzz_20k_mutated_format_strings_escape_100_percent() {
         assert!(!escaped.contains('"'));
         assert!(!escaped.contains('\''));
 
+        let sanitized = sanitize_remote_text(&input);
+        assert!(
+            !sanitized
+                .chars()
+                .any(|ch| ch == '\u{1B}' || ch == '\u{07}' || ch == '\u{7F}'),
+            "sanitized output kept escape/control from {input:?}"
+        );
+        assert!(
+            !sanitized.chars().any(|ch| {
+                let code = ch as u32;
+                (0x80..=0x9F).contains(&code)
+                    || matches!(code, 0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069)
+            }),
+            "sanitized output kept C1/Bidi from {input:?}"
+        );
+
         let theme = themes[i % themes.len()];
         if input.len() <= MAX_FORMAT_INPUT_LEN {
-            let _ = parse_formatted(&input, theme);
+            if let Ok(spans) = parse_formatted(&input, theme) {
+                for span in spans {
+                    assert!(
+                        !span.text.chars().any(|ch| {
+                            let code = ch as u32;
+                            code <= 0x1F
+                                || code == 0x7F
+                                || (0x80..=0x9F).contains(&code)
+                                || matches!(
+                                    code,
+                                    0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069
+                                )
+                        }),
+                        "span kept control/Bidi from {input:?}: {:?}",
+                        span.text
+                    );
+                }
+            }
         }
     }
+}
+
+#[test]
+fn ansi_control_bidi_and_emoji_vectors() {
+    assert_eq!(sanitize_remote_text("\x1B[31mred\x1B[0m"), "red");
+    assert_eq!(sanitize_remote_text("\x1B]0;title\x07safe"), "safe");
+    assert_eq!(sanitize_remote_text("\x1B]0;title\x1B\\safe"), "safe");
+    assert_eq!(sanitize_remote_text("a\u{202E}bc"), "abc");
+    assert_eq!(sanitize_remote_text("a\x07b\x7Fc\u{0085}d"), "abcd");
+    assert_eq!(
+        sanitize_remote_text("\x02bold\x02 👨‍👩‍👧‍👦 ❤️"),
+        "\x02bold\x02 👨‍👩‍👧‍👦 ❤️"
+    );
+
+    for vector in [
+        "\x1B[31mred\x1B[0m",
+        "\x1B]0;title\x07",
+        "\x1B[2J",
+        "a\u{202E}b",
+        "\x07bell\u{7F}del\u{0085}c1",
+    ] {
+        let spans = parse_formatted(vector, ThemeId::ModernDark).expect("parse");
+        let plain: String = spans.iter().map(|span| span.text.as_str()).collect();
+        assert!(!plain.contains("[31m"), "leftover CSI params in {plain:?}");
+        assert!(
+            !plain.contains("title"),
+            "leftover OSC payload in {plain:?}"
+        );
+        assert!(!plain.chars().any(|ch| {
+            let code = ch as u32;
+            ch == '\u{1B}'
+                || code <= 0x1F
+                || code == 0x7F
+                || (0x80..=0x9F).contains(&code)
+                || matches!(code, 0x061C | 0x202A..=0x202E | 0x2066..=0x2069)
+        }));
+    }
+
+    let formatted =
+        parse_formatted("\x1B[31m\x02bold\x02\x0F ok", ThemeId::ModernDark).expect("parse");
+    assert!(
+        formatted
+            .iter()
+            .any(|span| span.text == "bold" && span.style.bold)
+    );
+
+    let emoji = parse_formatted("👨‍👩‍👧‍👦 ❤️", ThemeId::ModernDark).expect("parse");
+    let emoji_text: String = emoji.iter().map(|span| span.text.as_str()).collect();
+    assert_eq!(emoji_text, "👨‍👩‍👧‍👦 ❤️");
+}
+
+#[test]
+fn additional_ansi_control_and_bidi_vectors_are_sanitized() {
+    assert_eq!(sanitize_remote_text("\x1BP1;2|dcs\x1B\\safe"), "safe");
+    assert_eq!(sanitize_remote_text("\x1B_payload\x1B\\safe"), "safe");
+    assert_eq!(sanitize_remote_text("\x1B^pm\x1B\\safe"), "safe");
+    assert_eq!(sanitize_remote_text("\x1BXsos\x1B\\safe"), "safe");
+    assert_eq!(sanitize_remote_text("\x1B(Bascii"), "ascii");
+    assert_eq!(sanitize_remote_text("a\tb\r\nc"), "a b  c");
+    assert_eq!(sanitize_remote_text("trailing\x1B"), "trailing");
+    assert_eq!(
+        sanitize_remote_text("a\u{061C}b\u{200E}c\u{200F}d\u{2066}e\u{2069}f"),
+        "abcdef"
+    );
+    assert_eq!(
+        sanitize_remote_text("\x00\x01\x02keep\x0F\x7F\u{009F}ok"),
+        "\x02keep\x0Fok"
+    );
 }
 
 #[test]

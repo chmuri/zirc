@@ -23,6 +23,7 @@ pub fn translate_irc_error(
                 title: format!("Nickname '{taken}' is already in use"),
                 body: "Another user on this network is currently using that nickname. Try switching to an alternative.".to_string(),
                 action: Some(SuggestedAction::UseAlternateNick(alt)),
+                notice_code: Some("nick_in_use".to_string()),
             })
         }
         "403" => {
@@ -33,6 +34,7 @@ pub fn translate_irc_error(
                 title: format!("Channel '{channel}' does not exist"),
                 body: "Check the channel name spelling and prefix (for example #channel).".to_string(),
                 action: None,
+                notice_code: Some("channel_not_found".to_string()),
             })
         }
         "473" => {
@@ -43,6 +45,7 @@ pub fn translate_irc_error(
                 title: format!("Cannot join '{channel}' (invite only)"),
                 body: "This channel requires an invitation from a channel operator before you can join.".to_string(),
                 action: None,
+                notice_code: Some("invite_only".to_string()),
             })
         }
         "474" => {
@@ -53,6 +56,7 @@ pub fn translate_irc_error(
                 title: format!("Cannot join '{channel}' (banned)"),
                 body: "You are currently banned from this channel. Contact a channel operator if this is unexpected.".to_string(),
                 action: None,
+                notice_code: Some("banned_from_channel".to_string()),
             })
         }
         "904" => Some(Event::UserFriendlyNotice {
@@ -61,6 +65,7 @@ pub fn translate_irc_error(
             title: "SASL authentication failed".to_string(),
             body: "Your username or password was rejected by the server. Update your network credentials and reconnect.".to_string(),
             action: server_id.map(SuggestedAction::EditCredentials),
+            notice_code: Some("sasl_failed".to_string()),
         }),
         "FAIL" => {
             let cmd = params.first().copied().unwrap_or("COMMAND");
@@ -76,6 +81,7 @@ pub fn translate_irc_error(
                 title: format!("{cmd} failed ({err_code})"),
                 body: description.to_string(),
                 action: None,
+                notice_code: Some("server_fail".to_string()),
             })
         }
         _ => None,
@@ -97,6 +103,7 @@ mod tests {
                 title: "Nickname 'alice' is already in use".to_string(),
                 body: "Another user on this network is currently using that nickname. Try switching to an alternative.".to_string(),
                 action: Some(SuggestedAction::UseAlternateNick("alice_".to_string())),
+                notice_code: Some("nick_in_use".to_string()),
             })
         );
     }
@@ -109,10 +116,12 @@ mod tests {
                 severity,
                 action,
                 title,
+                notice_code,
                 ..
             }) => {
                 assert_eq!(severity, NoticeSeverity::Error);
                 assert_eq!(action, Some(SuggestedAction::EditCredentials(ServerId(2))));
+                assert_eq!(notice_code.as_deref(), Some("sasl_failed"));
                 assert!(title.contains("SASL"));
             }
             other => panic!("unexpected event: {other:?}"),
@@ -121,18 +130,33 @@ mod tests {
 
     #[test]
     fn maps_403_473_474_and_fail() {
-        assert!(translate_irc_error(None, "403", &["#missing"]).is_some());
-        assert!(translate_irc_error(None, "473", &["#secret"]).is_some());
-        assert!(translate_irc_error(None, "474", &["#banned"]).is_some());
+        for (code, expected_notice_code) in [
+            ("403", "channel_not_found"),
+            ("473", "invite_only"),
+            ("474", "banned_from_channel"),
+        ] {
+            match translate_irc_error(None, code, &["#chan"]) {
+                Some(Event::UserFriendlyNotice { notice_code, .. }) => {
+                    assert_eq!(notice_code.as_deref(), Some(expected_notice_code));
+                }
+                other => panic!("unexpected event for {code}: {other:?}"),
+            }
+        }
         let fail = translate_irc_error(
             Some(ServerId(1)),
             "FAIL",
             &["CHATHISTORY", "INVALID_PARAMS", "Invalid timestamp"],
         );
         match fail {
-            Some(Event::UserFriendlyNotice { title, body, .. }) => {
+            Some(Event::UserFriendlyNotice {
+                title,
+                body,
+                notice_code,
+                ..
+            }) => {
                 assert_eq!(title, "CHATHISTORY failed (INVALID_PARAMS)");
                 assert_eq!(body, "Invalid timestamp");
+                assert_eq!(notice_code.as_deref(), Some("server_fail"));
             }
             other => panic!("unexpected event: {other:?}"),
         }

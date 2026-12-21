@@ -9,6 +9,7 @@ mod avatar;
 mod parser;
 mod wcag;
 
+use std::borrow::Cow;
 use std::fmt;
 
 pub use avatar::generate_avatar_svg;
@@ -160,6 +161,144 @@ pub fn sanitize_external_url(url: &str) -> Option<&str> {
     Some(trimmed)
 }
 
+/// Returns `true` for mIRC/hex formatting control bytes that must survive sanitization.
+const fn is_mirc_formatting_code(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x02 | 0x03 | 0x04 | 0x0F | 0x11 | 0x16 | 0x1D | 0x1E | 0x1F
+    )
+}
+
+/// Returns `true` for Unicode Bidi override/isolate and mark controls removed from remote text.
+///
+/// Zero-width joiner/non-joiner (`U+200C`/`U+200D`) and variation selectors (`U+FE0F`)
+/// are intentionally preserved so emoji sequences survive intact.
+const fn is_bidi_control(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069
+    )
+}
+
+/// Returns `true` when `ch` would be removed or replaced by [`sanitize_remote_text`].
+fn needs_remote_sanitization(ch: char) -> bool {
+    if ch == '\u{1B}' || matches!(ch, '\t' | '\r' | '\n') {
+        return true;
+    }
+    let code = ch as u32;
+    if code <= 0x1F {
+        return !is_mirc_formatting_code(ch);
+    }
+    if code == 0x7F || (0x80..=0x9F).contains(&code) {
+        return true;
+    }
+    is_bidi_control(ch)
+}
+
+/// Sanitizes untrusted remote text for display, logging, and export in one linear pass.
+///
+/// Removes full ANSI/VT escape sequences (CSI, OSC/string sequences, two-byte and
+/// intermediate escapes, and lone `ESC`), C0 controls (except mIRC formatting codes
+/// `0x02/0x03/0x04/0x0F/0x11/0x16/0x1D/0x1E/0x1F`), `DEL`, C1 controls, and Unicode
+/// Bidi overrides/isolates/marks. Tabs and line breaks are normalized to a single
+/// space; emoji ZWJ sequences and variation selectors are preserved.
+#[must_use]
+pub fn sanitize_remote_text(input: &str) -> String {
+    sanitize_remote_cow(input).into_owned()
+}
+
+/// Cow-backed implementation of [`sanitize_remote_text`] used internally by the parser
+/// to avoid an allocation when the input is already clean.
+pub(crate) fn sanitize_remote_cow(input: &str) -> Cow<'_, str> {
+    if !input.chars().any(needs_remote_sanitization) {
+        return Cow::Borrowed(input);
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        let code = ch as u32;
+        if ch == '\u{1B}' {
+            skip_escape_sequence(&mut chars);
+            continue;
+        }
+        if matches!(ch, '\t' | '\r' | '\n') {
+            out.push(' ');
+            continue;
+        }
+        if code <= 0x1F {
+            if is_mirc_formatting_code(ch) {
+                out.push(ch);
+            }
+            continue;
+        }
+        if code == 0x7F || (0x80..=0x9F).contains(&code) {
+            continue;
+        }
+        if is_bidi_control(ch) {
+            continue;
+        }
+        out.push(ch);
+    }
+    Cow::Owned(out)
+}
+
+/// Consumes an escape sequence after the leading `ESC` has already been removed.
+fn skip_escape_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    let Some(&next) = chars.peek() else {
+        return;
+    };
+    match next {
+        '[' => {
+            chars.next();
+            // CSI: parameter/intermediate bytes followed by a final byte 0x40..=0x7E.
+            for ch in chars.by_ref() {
+                if (0x40..=0x7E).contains(&(ch as u32)) {
+                    break;
+                }
+            }
+        }
+        ']' | 'P' | 'X' | '^' | '_' => {
+            chars.next();
+            // OSC/DCS/SOS/PM/APC strings end at BEL or ST (ESC \\).
+            skip_string_sequence(chars);
+        }
+        ch if (0x20..=0x2F).contains(&(ch as u32)) => {
+            // ESC with intermediate bytes, terminated by a final byte 0x30..=0x7E.
+            while let Some(&intermediate) = chars.peek() {
+                if (0x20..=0x2F).contains(&(intermediate as u32)) {
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            if let Some(&final_byte) = chars.peek() {
+                if (0x30..=0x7E).contains(&(final_byte as u32)) {
+                    chars.next();
+                }
+            }
+        }
+        ch if (0x40..=0x7E).contains(&(ch as u32)) => {
+            chars.next();
+        }
+        _ => {
+            // Malformed escape followed by a control/non-ASCII char: drop only the ESC.
+        }
+    }
+}
+
+/// Consumes a BEL/ST-terminated control string (OSC, DCS, SOS, PM, APC).
+fn skip_string_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    while let Some(ch) = chars.next() {
+        if ch == '\u{07}' {
+            break;
+        }
+        if ch == '\u{1B}' && chars.peek() == Some(&'\\') {
+            chars.next();
+            break;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,6 +348,56 @@ mod tests {
             None
         );
         assert_eq!(sanitize_external_url("https://example.org/\x07bell"), None);
+    }
+
+    #[test]
+    fn strips_ansi_control_and_bidi_from_remote_text() {
+        assert_eq!(sanitize_remote_text("\x1B[31mred\x1B[0m"), "red");
+        assert_eq!(sanitize_remote_text("\x1B]0;title\x07safe"), "safe");
+        assert_eq!(sanitize_remote_text("\x1B]0;title\x1B\\safe"), "safe");
+        assert_eq!(sanitize_remote_text("\x1B[2Jclear"), "clear");
+        assert_eq!(sanitize_remote_text("\x1B(Bascii"), "ascii");
+        assert_eq!(sanitize_remote_text("\x1B"), "");
+        assert_eq!(sanitize_remote_text("trailing\x1B"), "trailing");
+        assert_eq!(sanitize_remote_text("a\x07b\x7Fc\u{0085}d"), "abcd");
+        assert_eq!(
+            sanitize_remote_text("a\u{202E}b\u{2066}c\u{2069}d\u{061C}"),
+            "abcd"
+        );
+        assert_eq!(sanitize_remote_text("tab\there"), "tab here");
+        assert_eq!(sanitize_remote_text("line1\r\nline2"), "line1  line2");
+    }
+
+    #[test]
+    fn sanitize_preserves_mirc_codes_and_emoji_clusters() {
+        let formatted = "\x02bold\x02 \x1Dital\x1D \x0304red\x0F \x04112233hex\x0F";
+        assert_eq!(sanitize_remote_text(formatted), formatted);
+        let emoji = "👨‍👩‍👧‍👦 ❤️ zażółć";
+        assert_eq!(sanitize_remote_text(emoji), emoji);
+    }
+
+    #[test]
+    fn parses_formatted_strips_ansi_and_bidi_but_keeps_mirc() {
+        let input = "\x1B[31m\x02red\x02\x1B]0;title\x07\u{202E} \x0304blue\x0F";
+        let spans = parse_formatted(input, ThemeId::ModernDark).unwrap();
+        let plain: String = spans.iter().map(|span| span.text.as_str()).collect();
+        assert_eq!(plain, "red blue");
+        assert!(spans.iter().all(|span| {
+            !span
+                .text
+                .chars()
+                .any(|ch| ch == '\u{1B}' || ch == '\u{07}' || ch == '\u{202E}')
+        }));
+        assert!(
+            spans
+                .iter()
+                .any(|span| span.text == "red" && span.style.bold)
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|span| span.text == "blue" && span.style.fg.is_some())
+        );
     }
 
     #[test]

@@ -9,6 +9,7 @@
 
 pub mod assets;
 pub mod bridge;
+pub mod config_adapter;
 pub mod json_codec;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -21,8 +22,14 @@ use std::fmt;
 use irc_core::{Command, EventBatch};
 
 /// Strict Content Security Policy enforced on the `zirc://app/` internal UI origin.
-pub const CSP_HEADER: &str = "default-src 'none'; style-src 'self'; script-src 'self'; \
-    img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; \
+///
+/// The explicit `zirc:` scheme-source is kept alongside `'self'`: on WebKit
+/// (WebKitGTK / WKWebView) a custom-scheme document can have an opaque origin,
+/// for which `'self'` matches nothing. The scheme still only resolves embedded,
+/// allowlisted assets (`assets.rs`) because navigation is restricted to
+/// `zirc://app/`.
+pub const CSP_HEADER: &str = "default-src 'none'; style-src 'self' zirc:; script-src 'self' zirc:; \
+    img-src 'self' zirc: data:; font-src 'self' zirc:; connect-src 'none'; frame-src 'none'; \
     object-src 'none'; base-uri 'none'; form-action 'none'";
 
 /// Internal custom URI scheme origin used to serve embedded offline assets.

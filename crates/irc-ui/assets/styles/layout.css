@@ -4,13 +4,81 @@
    Breakpoints: >= 1280px, 900-1279px, < 900px
    ========================================================================== */
 
+/* --------------------------------------------------------------------------
+   Base / Reset — normalize UA defaults across WebKit/WebView2/WKWebView
+   -------------------------------------------------------------------------- */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+/* Author `display` declarations (e.g. .zirc-reply-bar, .zirc-context-body)
+   would otherwise override the UA default for the `hidden` attribute. */
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-inline-size: 100%;
+}
+
+::selection {
+  background-color: var(--zirc-accent);
+  color: var(--zirc-accent-fg);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--zirc-border-subtle) transparent;
+}
+
+*::-webkit-scrollbar {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--zirc-border-subtle);
+  border: 2px solid transparent;
+  border-radius: var(--zirc-radius-pill);
+  background-clip: padding-box;
+}
+
 html {
+  block-size: 100%;
+  height: 100%;
   font-size: var(--zirc-font-size-base);
   font-family: var(--zirc-font-sans);
   background-color: var(--zirc-bg-chat);
@@ -21,6 +89,9 @@ html {
 body {
   margin: 0;
   padding: 0;
+  block-size: 100vh;
+  block-size: 100dvh;
+  min-block-size: 100vh;
   min-block-size: 100dvh;
   overflow: hidden;
   background-color: var(--zirc-bg-chat);
@@ -33,6 +104,8 @@ body {
   grid-template-columns: var(--zirc-rail-width) var(--zirc-sidebar-width) minmax(0, 1fr) var(--zirc-context-width);
   grid-template-rows: minmax(0, 1fr);
   inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 100vh;
   block-size: 100dvh;
   position: relative;
   overflow: hidden;
@@ -55,6 +128,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-inline-size: 0;
   gap: var(--zirc-space-2);
   padding-block: var(--zirc-space-3);
   padding-inline: var(--zirc-space-1);
@@ -92,6 +166,19 @@ body {
   overflow: hidden;
 }
 
+/* The chat header and composer keep their intrinsic height at small window
+   sizes (e.g. 800x600); only the timeline flexes and scrolls. */
+.zirc-main > .zirc-chat-header,
+.zirc-main > .zirc-composer-wrap {
+  flex: 0 0 auto;
+}
+
+.zirc-main > .zirc-chat-header,
+.zirc-main > .zirc-composer-wrap,
+.zirc-chat-header {
+  min-inline-size: 0;
+}
+
 .zirc-chat-scroll {
   flex: 1 1 auto;
   min-block-size: 0;
@@ -118,13 +205,390 @@ body {
   display: none;
 }
 
+.zirc-context:focus-visible {
+  outline: var(--zirc-focus-width, 2px) solid var(--zirc-focus-ring);
+  outline-offset: calc(-1 * var(--zirc-focus-width, 2px));
+}
+
+/* Shell structure: rail, sidebar sections, status, header & context helpers */
+.zirc-rail-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zirc-rail-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--zirc-space-2);
+}
+
+.zirc-rail-action {
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--zirc-radius-squircle);
+}
+
+.zirc-sidebar-server-info {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  min-inline-size: 0;
+}
+
+.zirc-sidebar-title {
+  margin: 0;
+  font-size: var(--zirc-text-channel-title);
+  font-weight: 700;
+  line-height: var(--zirc-line-height-title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zirc-sidebar-filter-input {
+  min-inline-size: 0;
+}
+
+.zirc-status-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: 10px;
+  block-size: 10px;
+  border: 0;
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-text-muted);
+}
+
+.zirc-status-badge.is-connected {
+  background-color: var(--zirc-status-online);
+}
+
+.zirc-status-badge.is-connecting {
+  background-color: transparent;
+  border: 2px solid var(--zirc-status-warn);
+  animation: zirc-pulse 1.2s ease-in-out infinite;
+}
+
+.zirc-status-badge.is-disconnected {
+  background-color: var(--zirc-text-muted);
+  border-radius: 2px;
+}
+
+.zirc-status-badge.is-error {
+  background-color: var(--zirc-status-error);
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+.zirc-section {
+  margin-block-end: var(--zirc-space-2);
+}
+
+.zirc-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-1);
+  inline-size: 100%;
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-2);
+  border: none;
+  border-radius: var(--zirc-radius-sm);
+  background: transparent;
+  color: var(--zirc-text-muted);
+  font-family: inherit;
+  font-size: var(--zirc-text-meta);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: start;
+  cursor: pointer;
+}
+
+.zirc-section-toggle:hover {
+  background-color: var(--zirc-bg-hover);
+  color: var(--zirc-text-primary);
+}
+
+.zirc-section-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: transform var(--zirc-duration-fast) var(--zirc-ease);
+}
+
+.zirc-section-toggle[aria-expanded="false"] .zirc-section-chevron {
+  transform: rotate(-90deg);
+}
+
+.zirc-section-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zirc-channel-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zirc-user-card {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.zirc-status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--zirc-radius-pill);
+  background-color: var(--zirc-text-muted);
+}
+
+.zirc-status-dot.is-online {
+  background-color: var(--zirc-status-online);
+  border-radius: var(--zirc-radius-pill);
+}
+
+.zirc-status-dot.is-away {
+  background-color: transparent;
+  border: 2px solid var(--zirc-status-warn);
+}
+
+.zirc-status-dot.is-offline {
+  background-color: var(--zirc-text-muted);
+  border-radius: 2px;
+}
+
+.zirc-self-nick {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zirc-text-primary);
+  font-weight: 600;
+  unicode-bidi: isolate;
+}
+
+.zirc-away-badge {
+  flex-shrink: 0;
+  padding-block: 1px;
+  padding-inline: var(--zirc-space-2);
+  border: 1px solid var(--zirc-status-warn);
+  border-radius: var(--zirc-radius-pill);
+  color: var(--zirc-status-warn);
+  font-size: var(--zirc-text-meta);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.zirc-chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.zirc-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-1);
+  flex-shrink: 0;
+}
+
+.zirc-notice-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.zirc-notice-stack:empty {
+  display: none;
+}
+
+.zirc-timeline {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.zirc-context-header {
+  display: flex;
+  align-items: center;
+  gap: var(--zirc-space-2);
+  padding-inline-end: var(--zirc-space-2);
+}
+
+.zirc-context-tab {
+  flex: 1 1 auto;
+  min-block-size: var(--zirc-hit-min);
+  padding-block: var(--zirc-space-1);
+  padding-inline: var(--zirc-space-2);
+  border: none;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--zirc-text-secondary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zirc-context-tab:hover {
+  background-color: var(--zirc-bg-hover);
+  color: var(--zirc-text-primary);
+}
+
+.zirc-context-tab[aria-selected="true"] {
+  border-block-end-color: var(--zirc-accent);
+  color: var(--zirc-text-primary);
+}
+
+.zirc-search-controls {
+  padding-block-end: var(--zirc-space-2);
+}
+
+.zirc-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zirc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zirc-thread-header {
+  padding-block-end: var(--zirc-space-2);
+  border-block-end: 1px solid var(--zirc-border-subtle);
+  color: var(--zirc-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.zirc-thread-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zirc-space-2);
+  padding-block-start: var(--zirc-space-2);
+}
+
+.zirc-members-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zirc-space-2);
+}
+
+/* Panel resizers — absolute overlays on panel edges (no extra grid column) */
+.zirc-resizer {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 5px;
+  z-index: var(--zirc-z-floating);
+  cursor: col-resize;
+  touch-action: none;
+  background-color: transparent;
+  transition: background-color var(--zirc-duration-fast) var(--zirc-ease),
+    opacity var(--zirc-duration-fast) var(--zirc-ease);
+}
+
+.zirc-resizer:hover,
+.zirc-resizer:focus-visible,
+.zirc-resizer.is-dragging {
+  background-color: var(--zirc-accent);
+  opacity: 0.55;
+}
+
+.zirc-resizer:focus-visible {
+  outline: var(--zirc-focus-width, 2px) solid var(--zirc-focus-ring);
+  outline-offset: calc(-1 * var(--zirc-focus-width, 2px));
+  opacity: 0.8;
+}
+
+.zirc-resizer.is-dragging {
+  opacity: 0.85;
+}
+
+#sidebar-resizer {
+  inset-inline-start: calc(
+    var(--zirc-rail-width) + var(--zirc-sidebar-width) - 2.5px
+  );
+}
+
+#context-resizer {
+  inset-inline-end: calc(var(--zirc-context-width) - 2.5px);
+}
+
+.zirc-app.sidebar-collapsed #sidebar-resizer,
+.zirc-app.context-collapsed #context-resizer {
+  display: none;
+}
+
+/* While dragging a resizer, suppress text selection and timeline anchoring. */
+.zirc-app.is-resizing {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: col-resize;
+}
+
+.zirc-app.is-resizing .zirc-chat-scroll {
+  overflow-anchor: none;
+}
+
 /* Drawer backdrop (for < 1280px overlays) */
 .zirc-backdrop {
   display: none;
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.55);
+  background-color: var(--zirc-backdrop-bg);
   z-index: calc(var(--zirc-z-drawer) - 1);
+}
+
+/* Slide-in motion for drawer panels (disabled by reduced-motion rules) */
+@keyframes zirc-drawer-slide-start {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes zirc-drawer-slide-end {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+[dir="rtl"] .zirc-app.sidebar-open .zirc-sidebar {
+  animation-name: zirc-drawer-slide-end;
+}
+
+[dir="rtl"] .zirc-app.context-open .zirc-context {
+  animation-name: zirc-drawer-slide-start;
 }
 
 /* --------------------------------------------------------------------------
@@ -149,9 +613,15 @@ body {
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    inline-size: min(var(--zirc-context-width), 85vw);
+    inline-size: min(280px, 90vw);
+    max-block-size: 100dvh;
     z-index: var(--zirc-z-drawer);
-    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--zirc-shadow-drawer-end);
+    animation: zirc-drawer-slide-end var(--zirc-duration-normal) var(--zirc-ease);
+  }
+
+  .zirc-app #context-resizer {
+    display: none;
   }
 
   .zirc-app.context-open .zirc-backdrop {
@@ -185,8 +655,10 @@ body {
     inset-block: 0;
     inset-inline-start: var(--zirc-rail-width);
     inline-size: min(260px, calc(100vw - var(--zirc-rail-width)));
+    max-block-size: 100dvh;
     z-index: var(--zirc-z-drawer);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--zirc-shadow-drawer-start);
+    animation: zirc-drawer-slide-start var(--zirc-duration-normal) var(--zirc-ease);
   }
 
   .zirc-app.context-open .zirc-context {
@@ -195,8 +667,14 @@ body {
     inset-block: 0;
     inset-inline-end: 0;
     inline-size: min(280px, 90vw);
+    max-block-size: 100dvh;
     z-index: var(--zirc-z-drawer);
-    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--zirc-shadow-drawer-end);
+    animation: zirc-drawer-slide-end var(--zirc-duration-normal) var(--zirc-ease);
+  }
+
+  .zirc-resizer {
+    display: none;
   }
 
   .zirc-app.sidebar-open .zirc-backdrop,
@@ -206,5 +684,15 @@ body {
 
   .zirc-chat-scroll {
     padding-inline: var(--zirc-space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zirc-app.sidebar-open .zirc-sidebar,
+  .zirc-app.context-open .zirc-context,
+  [dir="rtl"] .zirc-app.sidebar-open .zirc-sidebar,
+  [dir="rtl"] .zirc-app.context-open .zirc-context {
+    animation: none !important;
+    transition: none !important;
   }
 }

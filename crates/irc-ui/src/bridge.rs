@@ -2,7 +2,9 @@
 
 use irc_core::{Command, EventBatch};
 
-use crate::json_codec::{JsonCodecError, encode_event_batch, validate_json_frame};
+use crate::json_codec::{
+    JsonCodecError, decode_command_frame, encode_event_batch, validate_json_frame,
+};
 use crate::{UiError, WebViewHost};
 
 /// Coordinates event serialization and bounded command validation across a [`WebViewHost`].
@@ -37,6 +39,22 @@ impl<H: WebViewHost> UiBridge<H> {
     /// Validates a raw JSON command frame received from the frontend.
     pub fn validate_incoming_frame(&self, raw_json: &str) -> Result<(), JsonCodecError> {
         validate_json_frame(raw_json)
+    }
+
+    /// Validates, decodes, and pumps a single raw incoming command frame.
+    ///
+    /// Returns `Ok(None)` for commands that are purely presentational (no
+    /// engine command) and propagates malformed or unsupported frames.
+    pub fn pump_command_frame(
+        &mut self,
+        raw_json: &str,
+    ) -> Result<Option<Command>, JsonCodecError> {
+        validate_json_frame(raw_json)?;
+        match decode_command_frame(raw_json) {
+            Ok(command) => Ok(Some(command)),
+            Err(JsonCodecError::IgnoredCommand(_)) => Ok(None),
+            Err(err) => Err(err),
+        }
     }
 
     /// Drains any pending typed commands from the underlying host.
@@ -83,5 +101,19 @@ mod tests {
         let bridge = UiBridge::new(HeadlessHost::default());
         assert_eq!(bridge.validate_incoming_frame("{\"cmd\":\"ping\"}"), Ok(()));
         assert!(bridge.validate_incoming_frame("{\"broken").is_err());
+    }
+
+    #[test]
+    fn pumps_decoded_commands_and_ignores_presentational_frames() {
+        let mut bridge = UiBridge::new(HeadlessHost::default());
+        let decoded = bridge
+            .pump_command_frame(r#"{"type":"quick_switch_query","payload":{"query":"rust"}}"#)
+            .expect("frame should decode");
+        assert!(matches!(decoded, Some(Command::QuickSwitchQuery { .. })));
+        let ignored = bridge
+            .pump_command_frame(r#"{"type":"cancel_reply","payload":{}}"#)
+            .expect("presentational frame should be ignored");
+        assert_eq!(ignored, None);
+        assert!(bridge.pump_command_frame("{\"broken").is_err());
     }
 }

@@ -12,6 +12,8 @@
   /* Scale & Type Ramp (base 14px, scaled by --zirc-scale) */
   --zirc-scale: 1;
   --zirc-font-size-base: calc(14px * var(--zirc-scale));
+  --zirc-font-size-ui: var(--zirc-font-size-base);
+  --zirc-font-size-chat: var(--zirc-font-size-base);
   --zirc-text-channel-title: 1.07rem;
   --zirc-text-nick: 0.95rem;
   --zirc-text-message: 1rem;
@@ -26,6 +28,8 @@
   --zirc-space-4: 1rem;
   --zirc-space-5: 1.25rem;
   --zirc-space-6: 1.5rem;
+  --zirc-density-row-pad: var(--zirc-space-2);
+  --zirc-density-avatar-size: 36px;
 
   /* Radii */
   --zirc-radius-sm: 4px;
@@ -41,6 +45,23 @@
   --zirc-header-height: 48px;
   --zirc-hit-min: 28px;
 
+  /* Badges, Elevation & Overlays */
+  --zirc-badge-fg: #FFFFFF;
+  --zirc-shadow-floating: 0 4px 14px rgba(0, 0, 0, 0.3);
+  --zirc-shadow-popup: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --zirc-shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --zirc-shadow-drawer: 0 0 24px rgba(0, 0, 0, 0.35);
+  --zirc-shadow-drawer-start: 4px 0 24px rgba(0, 0, 0, 0.35);
+  --zirc-shadow-drawer-end: -4px 0 24px rgba(0, 0, 0, 0.35);
+  --zirc-backdrop-bg: rgba(0, 0, 0, 0.55);
+  --zirc-modal-backdrop-bg: rgba(0, 0, 0, 0.6);
+
+  /* Semantic status aliases (mapped onto theme --zirc-status-* values) */
+  --zirc-success: var(--zirc-status-online);
+  --zirc-warning: var(--zirc-status-warn);
+  --zirc-danger: var(--zirc-status-error);
+  --zirc-info: var(--zirc-accent);
+
   /* Motion */
   --zirc-duration-fast: 120ms;
   --zirc-duration-normal: 180ms;
@@ -52,6 +73,24 @@
   --zirc-z-popup: 40;
   --zirc-z-drawer: 60;
   --zirc-z-modal: 100;
+}
+
+/* --------------------------------------------------------------------------
+   Message density tokens (applied via class on #app.zirc-app)
+   -------------------------------------------------------------------------- */
+.zirc-app.density-cozy {
+  --zirc-density-row-pad: var(--zirc-space-2);
+  --zirc-density-avatar-size: 36px;
+}
+
+.zirc-app.density-compact {
+  --zirc-density-row-pad: 2px;
+  --zirc-density-avatar-size: 24px;
+}
+
+.zirc-app.density-classic {
+  --zirc-density-row-pad: 2px;
+  --zirc-density-avatar-size: 0px;
 }
 
 /* --------------------------------------------------------------------------
@@ -105,6 +144,8 @@
   --zirc-focus-ring: #1254C4;
   --zirc-focus-width: 2px;
   --zirc-focus-offset: 2px;
+  --zirc-backdrop-bg: rgba(24, 32, 44, 0.35);
+  --zirc-modal-backdrop-bg: rgba(24, 32, 44, 0.45);
 }
 
 /* --------------------------------------------------------------------------
@@ -157,6 +198,14 @@
   --zirc-focus-ring: #FFD400;
   --zirc-focus-width: 3px;
   --zirc-focus-offset: 2px;
+  --zirc-shadow-floating: none;
+  --zirc-shadow-popup: none;
+  --zirc-shadow-modal: none;
+  --zirc-shadow-drawer: none;
+  --zirc-shadow-drawer-start: none;
+  --zirc-shadow-drawer-end: none;
+  --zirc-backdrop-bg: rgba(0, 0, 0, 0.75);
+  --zirc-modal-backdrop-bg: rgba(0, 0, 0, 0.8);
 }
 
 /* --------------------------------------------------------------------------
@@ -185,6 +234,8 @@
     --zirc-focus-ring: #1254C4;
     --zirc-focus-width: 2px;
     --zirc-focus-offset: 2px;
+    --zirc-backdrop-bg: rgba(24, 32, 44, 0.35);
+    --zirc-modal-backdrop-bg: rgba(24, 32, 44, 0.45);
   }
 }
 
@@ -237,5 +288,13 @@
     --zirc-focus-ring: #FFD400;
     --zirc-focus-width: 3px;
     --zirc-focus-offset: 2px;
+    --zirc-shadow-floating: none;
+    --zirc-shadow-popup: none;
+    --zirc-shadow-modal: none;
+    --zirc-shadow-drawer: none;
+    --zirc-shadow-drawer-start: none;
+    --zirc-shadow-drawer-end: none;
+    --zirc-backdrop-bg: rgba(0, 0, 0, 0.75);
+    --zirc-modal-backdrop-bg: rgba(0, 0, 0, 0.8);
   }
 }

@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::Path;
 
+use irc_ui::CSP_HEADER;
 use irc_ui::json_codec::{MAX_JSON_BYTES, MAX_JSON_DEPTH, validate_json_frame};
 use irc_ui::security::verify_default_csp;
 
@@ -22,6 +23,19 @@ fn collect_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 #[test]
 fn default_csp_is_strict() {
     verify_default_csp().expect("default CSP must pass strict directive checks");
+    for directive in [
+        "style-src 'self' zirc:",
+        "script-src 'self' zirc:",
+        "img-src 'self' zirc: data:",
+        "font-src 'self' zirc:",
+    ] {
+        assert!(
+            CSP_HEADER.contains(directive),
+            "CSP_HEADER must allow the zirc: scheme source, missing: {directive}"
+        );
+    }
+    assert!(!CSP_HEADER.contains("'unsafe-inline'"));
+    assert!(!CSP_HEADER.contains("'unsafe-eval'"));
 }
 
 #[test]
@@ -45,6 +59,11 @@ fn assets_contain_no_dangerous_dom_sinks_or_external_urls() {
         "onclick=",
         "onerror=",
         "onload=",
+        "fetch(",
+        "XMLHttpRequest",
+        "localStorage",
+        "sessionStorage",
+        "indexedDB",
     ];
 
     for file in files {
@@ -53,24 +72,58 @@ fn assets_contain_no_dangerous_dom_sinks_or_external_urls() {
             continue;
         }
         let content = fs::read_to_string(&file).expect("read asset file");
-        for needle in forbidden {
-            if matches!(needle, "http://" | "https://") {
-                for line in content.lines() {
-                    if line.contains(needle) && !line.contains("startsWith(") {
-                        panic!(
-                            "external URL pattern {needle:?} found in {}: {line}",
-                            file.display()
-                        );
-                    }
+        for (line_idx, line) in content.lines().enumerate() {
+            for needle in forbidden {
+                if !line.contains(needle) {
+                    continue;
                 }
-            } else {
-                assert!(
-                    !content.contains(needle),
-                    "forbidden pattern {needle:?} found in {}",
-                    file.display()
+                if matches!(needle, "http://" | "https://") && line.contains("startsWith(") {
+                    continue;
+                }
+                panic!(
+                    "forbidden pattern {needle:?} found in {}:{}: {}",
+                    file.display(),
+                    line_idx + 1,
+                    line.trim()
                 );
             }
         }
+    }
+}
+
+#[test]
+fn asset_scanner_covers_rebuilt_assets() {
+    let assets_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let mut files = Vec::new();
+    collect_files(&assets_dir, &mut files);
+    let relative: Vec<String> = files
+        .iter()
+        .map(|path| {
+            path.strip_prefix(&assets_dir)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect();
+
+    for expected in [
+        "index.html",
+        "js/app.js",
+        "js/chat.js",
+        "js/composer.js",
+        "js/icons.js",
+        "js/layout.js",
+        "js/onboarding.js",
+        "js/shortcuts.js",
+        "styles/tokens.css",
+        "styles/layout.css",
+        "styles/components.css",
+        "styles/a11y.css",
+    ] {
+        assert!(
+            relative.iter().any(|rel| rel == expected),
+            "security scanner must cover asset {expected}; discovered {relative:?}"
+        );
     }
 }
 

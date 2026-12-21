@@ -43,14 +43,39 @@ const ASSET_TABLE: &[EmbeddedAsset] = &[
         bytes: include_bytes!("../assets/styles/a11y.css"),
     },
     EmbeddedAsset {
+        path: "i18n/pl.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/i18n/pl.js"),
+    },
+    EmbeddedAsset {
+        path: "i18n/en.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/i18n/en.js"),
+    },
+    EmbeddedAsset {
+        path: "js/i18n.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/i18n.js"),
+    },
+    EmbeddedAsset {
         path: "js/chat.js",
         content_type: "text/javascript; charset=utf-8",
         bytes: include_bytes!("../assets/js/chat.js"),
     },
     EmbeddedAsset {
+        path: "js/context-menu.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/context-menu.js"),
+    },
+    EmbeddedAsset {
         path: "js/composer.js",
         content_type: "text/javascript; charset=utf-8",
         bytes: include_bytes!("../assets/js/composer.js"),
+    },
+    EmbeddedAsset {
+        path: "js/icons.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/icons.js"),
     },
     EmbeddedAsset {
         path: "js/layout.js",
@@ -63,9 +88,34 @@ const ASSET_TABLE: &[EmbeddedAsset] = &[
         bytes: include_bytes!("../assets/js/onboarding.js"),
     },
     EmbeddedAsset {
+        path: "js/network-modal.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/network-modal.js"),
+    },
+    EmbeddedAsset {
+        path: "js/join-modal.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/join-modal.js"),
+    },
+    EmbeddedAsset {
         path: "js/shortcuts.js",
         content_type: "text/javascript; charset=utf-8",
         bytes: include_bytes!("../assets/js/shortcuts.js"),
+    },
+    EmbeddedAsset {
+        path: "js/settings.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/settings.js"),
+    },
+    EmbeddedAsset {
+        path: "js/raw-log.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/raw-log.js"),
+    },
+    EmbeddedAsset {
+        path: "js/app.js",
+        content_type: "text/javascript; charset=utf-8",
+        bytes: include_bytes!("../assets/js/app.js"),
     },
 ];
 
@@ -148,11 +198,28 @@ mod tests {
             Ok("text/javascript; charset=utf-8")
         );
 
+        let icons = get_asset("zirc://app/js/icons.js");
+        assert!(icons.is_ok());
+        assert_eq!(
+            icons.map(|a| a.content_type),
+            Ok("text/javascript; charset=utf-8")
+        );
+
         for path in [
+            "i18n/pl.js",
+            "i18n/en.js",
+            "js/i18n.js",
             "js/composer.js",
+            "js/context-menu.js",
+            "js/icons.js",
             "js/layout.js",
+            "js/network-modal.js",
+            "js/join-modal.js",
             "js/onboarding.js",
             "js/shortcuts.js",
+            "js/settings.js",
+            "js/raw-log.js",
+            "js/app.js",
             "styles/a11y.css",
         ] {
             assert!(get_asset(path).is_ok(), "missing embedded asset {path}");

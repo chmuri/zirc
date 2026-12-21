@@ -4,17 +4,21 @@
 //! space, `camelCase`), consecutive characters, prefix matches, unread/mention
 //! counts, and recent activity. Tie-breaking is deterministic by label and ID.
 
-use crate::{ChannelId, QuickSwitchItem, ServerId};
+use crate::{ChannelId, QuickSwitchItem, QuickSwitchKind, ServerId};
 
 /// Candidate entry supplied to [`rank_quick_switch`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuickSwitchCandidate {
     /// Owning server.
     pub server_id: ServerId,
-    /// Target channel or DM.
+    /// Target channel or DM (`ChannelId(0)` for a network entry).
     pub channel_id: ChannelId,
-    /// Displayed label (e.g. `#rust-pl`, `alice`).
+    /// Entry kind.
+    pub kind: QuickSwitchKind,
+    /// Displayed label (e.g. `#rust-pl`, `alice`, or the network name).
     pub label: String,
+    /// Owning network display name for context.
+    pub server_name: String,
     /// Unread message count.
     pub unread_count: u32,
     /// Unread mention count.
@@ -108,12 +112,14 @@ pub fn rank_quick_switch(
         scored.push((base + mention_bonus + unread_bonus + recency_bonus, cand));
     }
 
-    // Deterministic sort: highest score first, then newer activity, then label, then ID.
+    // Deterministic sort: highest score first, then newer activity, then label, then IDs.
     scored.sort_by(|(sa, a), (sb, b)| {
         sb.cmp(sa)
             .then_with(|| b.last_activity_ms.cmp(&a.last_activity_ms))
             .then_with(|| a.label.cmp(&b.label))
+            .then_with(|| a.server_id.cmp(&b.server_id))
             .then_with(|| a.channel_id.cmp(&b.channel_id))
+            .then_with(|| a.kind.as_str().cmp(b.kind.as_str()))
     });
 
     scored
@@ -122,7 +128,9 @@ pub fn rank_quick_switch(
         .map(|(score, cand)| QuickSwitchItem {
             server_id: cand.server_id,
             channel_id: cand.channel_id,
+            kind: cand.kind,
             label: cand.label.clone(),
+            server_name: cand.server_name.clone(),
             score,
         })
         .collect()
@@ -147,7 +155,9 @@ mod tests {
             QuickSwitchCandidate {
                 server_id: ServerId(1),
                 channel_id: ChannelId(1),
+                kind: QuickSwitchKind::Channel,
                 label: "#rust".to_string(),
+                server_name: "Libera".to_string(),
                 unread_count: 0,
                 mention_count: 0,
                 last_activity_ms: 100,
@@ -155,7 +165,9 @@ mod tests {
             QuickSwitchCandidate {
                 server_id: ServerId(1),
                 channel_id: ChannelId(2),
+                kind: QuickSwitchKind::Channel,
                 label: "#rust".to_string(),
+                server_name: "Libera".to_string(),
                 unread_count: 3,
                 mention_count: 2,
                 last_activity_ms: 100,
@@ -174,7 +186,9 @@ mod tests {
             .map(|i| QuickSwitchCandidate {
                 server_id: ServerId(1),
                 channel_id: ChannelId(i),
+                kind: QuickSwitchKind::Channel,
                 label: format!("#channel-name-{i}-rust"),
+                server_name: "Libera".to_string(),
                 unread_count: (i % 5) as u32,
                 mention_count: (i % 3) as u32,
                 last_activity_ms: i * 1_000,

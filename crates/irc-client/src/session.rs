@@ -1,10 +1,12 @@
 //! Threaded Reader/Writer session loop per server using bounded `sync_channel` queues.
 
-use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::{self, JoinHandle};
+
+use irc_proto::LineFramer;
 
 use crate::transport::write_raw_line;
 
@@ -20,8 +22,8 @@ pub enum SessionCommand {
 /// Events emitted by the session reader thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SessionEvent {
-    /// A single line received from the server with trailing `\r\n` stripped.
-    LineReceived(String),
+    /// A single raw line received from the server with trailing `\r\n` stripped.
+    LineReceived(Vec<u8>),
     /// The reader thread exited either cleanly (`None`) or due to an error (`Some(reason)`).
     Closed(Option<String>),
 }
@@ -56,7 +58,7 @@ pub struct SessionIo {
 
 impl SessionIo {
     /// Spawns a Reader and Writer thread pair over independent `reader` and `writer` halves.
-    pub fn spawn<R, W>(reader: R, mut writer: W, config: SessionConfig) -> Self
+    pub fn spawn<R, W>(mut reader: R, mut writer: W, config: SessionConfig) -> Self
     where
         R: Read + Send + 'static,
         W: Write + Send + 'static,
@@ -69,24 +71,30 @@ impl SessionIo {
 
         let stop_reader = Arc::clone(&stop);
         let reader_handle = thread::spawn(move || {
-            let mut buf_reader = BufReader::new(reader);
-            let mut line = String::new();
+            let mut framer = LineFramer::default();
+            let mut chunk = [0u8; 4096];
             let close_reason = loop {
                 if stop_reader.load(Ordering::Acquire) {
                     break None;
                 }
-                line.clear();
-                match buf_reader.read_line(&mut line) {
+                match reader.read(&mut chunk) {
                     Ok(0) => break None,
-                    Ok(_) => {
-                        let trimmed = line.trim_end_matches(['\r', '\n']).to_owned();
-                        if tx_event.send(SessionEvent::LineReceived(trimmed)).is_err() {
+                    Ok(read_len) => {
+                        let mut send_failed = false;
+                        for frame in framer.push(&chunk[..read_len]) {
+                            if tx_event.send(SessionEvent::LineReceived(frame)).is_err() {
+                                send_failed = true;
+                                break;
+                            }
+                        }
+                        if send_failed {
                             break None;
                         }
                     }
                     Err(err)
                         if err.kind() == ErrorKind::TimedOut
-                            || err.kind() == ErrorKind::WouldBlock =>
+                            || err.kind() == ErrorKind::WouldBlock
+                            || err.kind() == ErrorKind::Interrupted =>
                     {
                         continue;
                     }
@@ -165,6 +173,7 @@ impl Drop for SessionIo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{BufRead, BufReader};
     use std::net::{Shutdown, TcpListener, TcpStream};
     use std::time::Duration;
 
@@ -203,7 +212,49 @@ mod tests {
             .events()
             .recv_timeout(Duration::from_secs(2))
             .expect("event should arrive");
-        assert_eq!(event, SessionEvent::LineReceived("PONG :hello".to_owned()));
+        assert_eq!(event, SessionEvent::LineReceived(b"PONG :hello".to_vec()));
+
+        session.shutdown();
+        server_thread.join().expect("server thread should finish");
+    }
+
+    #[test]
+    fn session_io_survives_non_utf8_bytes_and_oversized_lines() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind should succeed");
+        let addr = listener.local_addr().expect("local addr should exist");
+
+        let server_thread = thread::spawn(move || {
+            let (mut conn, _) = listener.accept().expect("accept should succeed");
+            conn.write_all(b"PRIVMSG #archlinux :caf\xe9 \xff\r\n")
+                .expect("write non-utf8 line");
+            let mut oversized = vec![b'A'; irc_proto::MAX_LINE_LEN + 64];
+            oversized.extend_from_slice(b"\r\n");
+            conn.write_all(&oversized).expect("write oversized line");
+            conn.write_all(b"PONG :ok\r\n").expect("write final line");
+            let _ = conn.shutdown(Shutdown::Both);
+        });
+
+        let client = TcpStream::connect(addr).expect("connect should succeed");
+        client
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .expect("timeout should set");
+        let reader = client.try_clone().expect("clone should succeed");
+        let session = SessionIo::spawn(reader, client, SessionConfig::default());
+
+        let first = session
+            .events()
+            .recv_timeout(Duration::from_secs(2))
+            .expect("first event should arrive");
+        assert_eq!(
+            first,
+            SessionEvent::LineReceived(b"PRIVMSG #archlinux :caf\xe9 \xff".to_vec())
+        );
+
+        let second = session
+            .events()
+            .recv_timeout(Duration::from_secs(2))
+            .expect("second event should arrive");
+        assert_eq!(second, SessionEvent::LineReceived(b"PONG :ok".to_vec()));
 
         session.shutdown();
         server_thread.join().expect("server thread should finish");

@@ -174,6 +174,24 @@ mod tests {
     }
 
     #[test]
+    fn default_csp_allows_custom_scheme_assets_via_scheme_source() {
+        for directive in [
+            "style-src 'self' zirc:",
+            "script-src 'self' zirc:",
+            "img-src 'self' zirc: data:",
+            "font-src 'self' zirc:",
+        ] {
+            assert!(
+                CSP_HEADER.contains(directive),
+                "CSP_HEADER missing zirc: scheme-source directive: {directive}"
+            );
+        }
+        assert!(!CSP_HEADER.contains("'unsafe-inline'"));
+        assert!(!CSP_HEADER.contains("'unsafe-eval'"));
+        assert_eq!(verify_default_csp(), Ok(()));
+    }
+
+    #[test]
     fn builds_argv_only_opener_command() {
         assert_eq!(
             build_open_url_command("https://example.org"),

@@ -8,6 +8,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
+use irc_core::QuickSwitchKind;
 use irc_core::fuzzy::{QuickSwitchCandidate, rank_quick_switch};
 use irc_core::scrollback::{DEFAULT_MAX_MESSAGES, ScrollbackBuffer};
 use irc_core::search::search_scrollback;
@@ -33,9 +34,16 @@ fn make_message(id: u64, sender: &str, body: &str) -> ChatMessageView {
         timestamp_ms: 1_700_000_000_000 + id * 1000,
         sender: sender.to_owned(),
         sender_key: NickKey::normalize(sender, CaseMapping::Rfc1459),
+        sender_prefix: None,
         coalesced: false,
+        kind: irc_core::coalesce::MessageKind::Chat,
+        system_event: None,
+        system_detail: None,
         spans: parse_formatted(body, ThemeId::ModernDark).unwrap_or_default(),
         reply_to: None,
+        avatar_data_uri: None,
+        nick_color_hex: None,
+        delivery: None,
     }
 }
 
@@ -147,7 +155,9 @@ fn perf_fuzzy_quick_switch_1k() {
         .map(|i| QuickSwitchCandidate {
             server_id: ServerId(1),
             channel_id: ChannelId(i),
+            kind: QuickSwitchKind::Channel,
             label: format!("#project-channel-{i:04}"),
+            server_name: "Libera".to_string(),
             unread_count: (i % 7) as u32,
             mention_count: (i % 3 == 0) as u32,
             last_activity_ms: 1_700_000_000_000 + i * 10,
@@ -163,8 +173,44 @@ fn perf_fuzzy_quick_switch_1k() {
         results.len()
     );
     assert!(!results.is_empty());
-    // Report actual latency vs the 1 ms target (fuzzy_score currently allocates Vec<char> per candidate).
-    if elapsed.as_secs_f64() * 1000.0 >= 1.0 {
-        println!("[perf] NOTE: Ctrl+K fuzzy 1k exceeded 1 ms target ({elapsed:?})");
+    #[cfg(not(debug_assertions))]
+    assert!(
+        elapsed.as_secs_f64() * 1000.0 < 1.0,
+        "Ctrl+K fuzzy 1k exceeded 1 ms release budget: {elapsed:?}"
+    );
+    #[cfg(debug_assertions)]
+    if elapsed.as_secs_f64() * 1000.0 >= 5.0 {
+        println!("[perf] NOTE: Ctrl+K fuzzy 1k in debug build took {elapsed:?}");
     }
+}
+
+#[test]
+fn perf_fuzzy_quick_switch_5k() {
+    let candidates: Vec<QuickSwitchCandidate> = (0..5_000u64)
+        .map(|i| QuickSwitchCandidate {
+            server_id: ServerId(1),
+            channel_id: ChannelId(i),
+            kind: QuickSwitchKind::Channel,
+            label: format!("#project-channel-{i:05}"),
+            server_name: "Libera".to_string(),
+            unread_count: (i % 7) as u32,
+            mention_count: (i % 3 == 0) as u32,
+            last_activity_ms: 1_700_000_000_000 + i * 10,
+        })
+        .collect();
+
+    let start = Instant::now();
+    let results = rank_quick_switch("pch42", &candidates, 20);
+    let elapsed = start.elapsed();
+
+    println!(
+        "[perf] Ctrl+K fuzzy 5k: {} result(s) in {elapsed:.3?}",
+        results.len()
+    );
+    assert_eq!(results.len(), 20);
+    #[cfg(not(debug_assertions))]
+    assert!(
+        elapsed.as_secs_f64() * 1000.0 < 5.0,
+        "Ctrl+K fuzzy 5k exceeded 5 ms release budget: {elapsed:?}"
+    );
 }

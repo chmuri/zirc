@@ -21,5 +21,8 @@ irc-format.workspace = true
 # (tao + wry re-exported by dioxus-desktop) behind the `zirc://app/` scheme.
 dioxus-desktop = "=0.7.10"
 
+[dev-dependencies]
+irc-testkit.workspace = true
+
 [lints]
 workspace = true

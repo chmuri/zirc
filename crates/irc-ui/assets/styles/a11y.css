@@ -13,6 +13,21 @@
   outline: none;
 }
 
+/* Elements inside scroll/clip containers: draw the focus ring inside the
+   control bounds so overflow clipping (timeline, lists, popups) never hides it. */
+.zirc-chat-scroll:focus-visible,
+.zirc-sidebar-list :focus-visible,
+.zirc-context-body :focus-visible,
+.zirc-autocomplete :focus-visible,
+.zirc-modal :focus-visible,
+.zirc-context-menu :focus-visible,
+.zirc-settings-content :focus-visible,
+.zirc-topic-popover :focus-visible,
+.zirc-help-popover :focus-visible,
+.zirc-quick-switcher [role="listbox"] :focus-visible {
+  outline-offset: calc(-1 * var(--zirc-focus-width, 2px));
+}
+
 /* Minimum interactive target size 28x28px (exceeds WCAG 2.2 SC 2.5.8 24x24px) */
 button,
 [role="button"],

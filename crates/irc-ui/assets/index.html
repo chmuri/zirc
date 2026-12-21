@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pl" data-theme="dark">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' zirc:; script-src 'self' zirc:; img-src 'self' zirc: data:; font-src 'self' zirc:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>zirc</title>
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/layout.css">
@@ -13,147 +13,259 @@
 <body>
   <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <div id="app" class="app-shell">
+  <div id="app" class="zirc-app">
     <!-- Zone 1: Server Rail -->
-    <nav id="server-rail" class="server-rail" aria-label="Sieci">
-      <div id="server-list" class="server-list" role="list"></div>
-      <div class="server-rail-footer">
-        <button id="btn-add-server" class="icon-btn rail-action" type="button" aria-label="Dodaj sieć IRC" title="Dodaj sieć IRC">+</button>
-        <button id="btn-open-settings" class="icon-btn rail-action" type="button" aria-label="Ustawienia" title="Ustawienia">⚙</button>
+    <nav id="server-rail" class="zirc-rail" aria-label="Sieci" data-i18n-aria-label="html.networks_aria">
+      <div id="server-list" class="zirc-rail-list" role="list"></div>
+      <div class="zirc-rail-footer">
+        <!-- i18n: TASK-10.01 -->
+        <button id="btn-join-channel" class="zirc-icon-btn zirc-rail-action" type="button" aria-label="Dołącz do kanału" title="Dołącz do kanału" data-i18n-aria-label="html.join_channel" data-i18n-title="html.join_channel"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1"/></svg></button>
+        <button id="btn-add-server" class="zirc-icon-btn zirc-rail-action" type="button" aria-label="Dodaj sieć IRC" title="Dodaj sieć IRC" data-i18n-aria-label="html.add_network" data-i18n-title="html.add_network"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="btn-open-settings" class="zirc-icon-btn zirc-rail-action" type="button" aria-label="Ustawienia" title="Ustawienia" data-i18n-aria-label="html.settings" data-i18n-title="html.settings"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg></button>
       </div>
     </nav>
 
     <!-- Zone 2: Sidebar (Channels & DMs) -->
-    <aside id="sidebar" class="sidebar" aria-label="Kanały">
-      <header class="sidebar-header">
-        <div class="sidebar-server-info">
-          <h1 id="sidebar-server-name" class="sidebar-title">zirc</h1>
-          <span id="sidebar-connection-status" class="status-badge" aria-label="Status połączenia: rozłączony">●</span>
+    <aside id="sidebar" class="zirc-sidebar" aria-label="Kanały" data-i18n-aria-label="html.sidebar_channels_aria">
+      <header class="zirc-sidebar-header">
+        <div class="zirc-sidebar-server-info">
+          <h1 id="sidebar-server-name" class="zirc-sidebar-title">zirc</h1>
+          <span id="sidebar-connection-status" class="zirc-status-badge is-disconnected" aria-label="Status połączenia: rozłączony"></span>
+          <!-- i18n: TASK-10.01 -->
+          <button id="btn-server-menu" class="zirc-icon-btn" type="button" aria-label="Menu sieci" title="Menu sieci" data-i18n-aria-label="html.server_menu" data-i18n-title="html.server_menu" aria-haspopup="menu" aria-expanded="false" aria-controls="zirc-context-menu"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 9l7 7l7-7"/></svg></button>
         </div>
-        <button id="btn-collapse-sidebar" class="icon-btn" type="button" aria-label="Zwiń panel kanałów" aria-expanded="true" aria-controls="sidebar">‹</button>
+        <button id="btn-collapse-sidebar" class="zirc-icon-btn" type="button" aria-label="Zwiń panel kanałów" data-i18n-aria-label="html.collapse_sidebar" aria-expanded="true" aria-controls="sidebar"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M15 5l-7 7l7 7"/></svg></button>
       </header>
 
-      <div class="sidebar-filter">
-        <label for="sidebar-filter-input" class="sr-only">Filtruj kanały i rozmowy</label>
-        <input id="sidebar-filter-input" class="input-field sidebar-filter-input" type="search" placeholder="Filtruj kanały..." autocomplete="off" spellcheck="false">
+      <div class="zirc-sidebar-filter">
+        <label for="sidebar-filter-input" class="sr-only" data-i18n="html.filter_label">Filtruj kanały i rozmowy</label>
+        <input id="sidebar-filter-input" class="zirc-input zirc-sidebar-filter-input" type="search" placeholder="Filtruj kanały..." data-i18n-placeholder="sidebar.filter_placeholder" aria-describedby="sidebar-filter-hint" autocomplete="off" spellcheck="false">
+        <!-- i18n: TASK-10.01 -->
+        <p id="sidebar-filter-hint" class="zirc-filter-hint"><kbd>Ctrl+K</kbd> <span data-i18n="html.filter_hint_text">otwiera szybki przełącznik</span></p>
       </div>
 
-      <div id="sidebar-sections" class="sidebar-sections">
-        <section class="sidebar-section" data-section="favorites" aria-label="Ulubione">
-          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-favorites">
-            <span class="section-chevron" aria-hidden="true">▾</span>
-            <span class="section-label">Ulubione</span>
+      <div id="sidebar-sections" class="zirc-sidebar-list">
+        <section class="zirc-section" data-section="favorites" aria-label="Ulubione" data-i18n-aria-label="sidebar.section.favorites">
+          <button class="zirc-section-toggle" type="button" aria-expanded="true" aria-controls="list-favorites">
+            <span class="zirc-section-chevron" aria-hidden="true"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 9l7 7l7-7"/></svg></span>
+            <span class="zirc-section-label" data-i18n="sidebar.section.favorites">Ulubione</span>
+            <span id="count-favorites" class="zirc-badge zirc-section-count" hidden></span>
           </button>
-          <ul id="list-favorites" class="channel-list" role="list"></ul>
+          <ul id="list-favorites" class="zirc-channel-list" role="list"></ul>
         </section>
 
-        <section class="sidebar-section" data-section="channels" aria-label="Kanały">
-          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-channels">
-            <span class="section-chevron" aria-hidden="true">▾</span>
-            <span class="section-label">Kanały</span>
+        <section class="zirc-section" data-section="channels" aria-label="Kanały" data-i18n-aria-label="sidebar.section.channels">
+          <button class="zirc-section-toggle" type="button" aria-expanded="true" aria-controls="list-channels">
+            <span class="zirc-section-chevron" aria-hidden="true"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 9l7 7l7-7"/></svg></span>
+            <span class="zirc-section-label" data-i18n="sidebar.section.channels">Kanały</span>
+            <span id="count-channels" class="zirc-badge zirc-section-count" hidden></span>
           </button>
-          <ul id="list-channels" class="channel-list" role="list"></ul>
+          <ul id="list-channels" class="zirc-channel-list" role="list"></ul>
         </section>
 
-        <section class="sidebar-section" data-section="dms" aria-label="Wiadomości prywatne">
-          <button class="sidebar-section-toggle" type="button" aria-expanded="true" aria-controls="list-dms">
-            <span class="section-chevron" aria-hidden="true">▾</span>
-            <span class="section-label">Wiadomości prywatne</span>
+        <section class="zirc-section" data-section="dms" aria-label="Wiadomości prywatne" data-i18n-aria-label="sidebar.section.dms">
+          <button class="zirc-section-toggle" type="button" aria-expanded="true" aria-controls="list-dms">
+            <span class="zirc-section-chevron" aria-hidden="true"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 9l7 7l7-7"/></svg></span>
+            <span class="zirc-section-label" data-i18n="sidebar.section.dms">Wiadomości prywatne</span>
+            <span id="count-dms" class="zirc-badge zirc-section-count" hidden></span>
           </button>
-          <ul id="list-dms" class="channel-list" role="list"></ul>
+          <ul id="list-dms" class="zirc-channel-list" role="list"></ul>
         </section>
       </div>
 
-      <footer class="sidebar-footer">
-        <div class="user-card">
-          <span id="self-status-dot" class="status-dot status-offline" aria-hidden="true"></span>
-          <span id="self-nick" class="self-nick">—</span>
-          <span id="self-away-badge" class="away-badge" hidden>away</span>
+      <footer class="zirc-sidebar-footer">
+        <div class="zirc-user-card">
+          <span id="self-status-dot" class="zirc-status-dot is-offline" aria-hidden="true"></span>
+          <span id="self-nick" class="zirc-self-nick">—</span>
+          <span id="self-away-badge" class="zirc-away-badge" hidden data-i18n="html.self_away">away</span>
         </div>
       </footer>
     </aside>
 
+    <div
+      id="sidebar-resizer"
+      class="zirc-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Zmień szerokość panelu kanałów" data-i18n-aria-label="html.sidebar_resizer"
+      aria-controls="sidebar"
+      aria-valuemin="220"
+      aria-valuemax="280"
+      aria-valuenow="248"
+      tabindex="0"
+    ></div>
+
     <!-- Zone 3: Main Chat Area -->
-    <main id="chat-area" class="chat-area" aria-label="Czat">
-      <header class="chat-header">
-        <div class="chat-header-left">
-          <button id="btn-expand-sidebar" class="icon-btn" type="button" aria-label="Rozwiń panel kanałów" aria-expanded="false" aria-controls="sidebar" hidden>›</button>
-          <h2 id="chat-channel-title" class="chat-title">Wybierz kanał</h2>
-          <p id="chat-channel-topic" class="chat-topic" dir="auto"></p>
+    <main id="chat-area" class="zirc-main" aria-label="Czat" data-i18n-aria-label="html.chat_area">
+      <!-- i18n: TASK-10.01 -->
+      <div id="notice-stack" class="zirc-notice-stack" role="status" aria-live="polite" aria-relevant="additions"></div>
+      <!-- i18n: TASK-08.02 -->
+      <div id="onboarding-container" class="zirc-onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="zirc-onboarding-title" hidden></div>
+
+      <header class="zirc-chat-header">
+        <div class="zirc-chat-header-left">
+          <button id="btn-expand-sidebar" class="zirc-icon-btn" type="button" aria-label="Rozwiń panel kanałów" data-i18n-aria-label="html.expand_sidebar" aria-expanded="false" aria-controls="sidebar" hidden><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9 5l7 7l-7 7"/></svg></button>
+          <h2 id="chat-channel-title" class="zirc-channel-title">Wybierz kanał</h2>
+          <!-- i18n: TASK-10.01 -->
+          <span id="chat-channel-modes" class="zirc-channel-modes" hidden></span>
+          <button id="chat-channel-topic" class="zirc-channel-topic" type="button" dir="auto" aria-haspopup="dialog" aria-controls="topic-popover" aria-expanded="false" hidden></button>
+          <span id="chat-member-count" class="zirc-member-count" aria-label="Liczba użytkowników: 0" hidden></span>
         </div>
-        <div class="chat-header-actions">
-          <button id="btn-toggle-search" class="icon-btn" type="button" aria-label="Szukaj w kanale" title="Szukaj w kanale (Ctrl+F)">⌕</button>
-          <button id="btn-toggle-members" class="icon-btn" type="button" aria-label="Pokaż lub ukryj panel kontekstowy" aria-expanded="true" aria-controls="context-panel">👥</button>
+        <div class="zirc-chat-header-actions">
+          <button id="btn-toggle-search" class="zirc-icon-btn" type="button" aria-label="Szukaj w kanale" title="Szukaj w kanale (Ctrl+F)" data-i18n-aria-label="html.search_channel" data-i18n-title="html.search_channel_title" aria-expanded="true" aria-controls="context-panel"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5"/></svg></button>
+          <button id="btn-toggle-members" class="zirc-icon-btn" type="button" aria-label="Pokaż lub ukryj panel kontekstowy" data-i18n-aria-label="html.toggle_context_panel" aria-expanded="true" aria-controls="context-panel"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 4a3 3 0 0 1 0 6M22 21v-2a4 4 0 0 0-3-3.9"/></svg></button>
+          <!-- i18n: TASK-10.01 -->
+          <button id="btn-toggle-thread" class="zirc-icon-btn" type="button" aria-label="Wątek" title="Wątek" data-i18n-aria-label="html.thread" data-i18n-title="html.thread" aria-expanded="true" aria-controls="context-panel"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5"/></svg></button>
+          <button id="btn-channel-menu" class="zirc-icon-btn" type="button" aria-label="Menu kanału" title="Menu kanału" data-i18n-aria-label="html.channel_menu" data-i18n-title="html.channel_menu" aria-haspopup="menu" aria-expanded="false" aria-controls="zirc-context-menu"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 9l7 7l7-7"/></svg></button>
         </div>
       </header>
 
-      <div id="timeline-viewport" class="timeline-viewport" role="log" aria-live="off" aria-relevant="additions" tabindex="0">
-        <div id="timeline-spacer-top" class="timeline-spacer" aria-hidden="true"></div>
-        <div id="timeline-items" class="timeline-items" dir="auto"></div>
-        <div id="timeline-spacer-bottom" class="timeline-spacer" aria-hidden="true"></div>
+      <div id="timeline-viewport" class="zirc-chat-scroll" role="log" aria-live="off" aria-relevant="additions" tabindex="0">
+        <!-- i18n: TASK-10.01 -->
+        <div id="empty-state" class="zirc-empty-state" hidden>
+          <div
+            id="empty-state-spinner"
+            class="zirc-empty-state-spinner"
+            role="status"
+            aria-label="Ładowanie historii" data-i18n-aria-label="chat.history_loading"
+            hidden
+          ></div>
+          <div id="empty-state-body" class="zirc-empty-state-body">
+            <svg class="zirc-icon zirc-icon--lg zirc-empty-state-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4V5zM12 8v4M10 10h4"/></svg>
+            <h3 id="empty-state-title" class="zirc-empty-state-title">Wybierz kanał</h3>
+            <p id="empty-state-description" class="zirc-empty-state-description" dir="auto">Wybierz kanał z listy lub dodaj pierwszą sieć IRC.</p>
+            <div id="empty-state-actions" class="zirc-empty-state-actions">
+              <button id="btn-empty-add-network" class="zirc-btn-primary" type="button" data-i18n="html.add_network">Dodaj sieć IRC</button>
+              <button id="btn-empty-join-channel" class="zirc-btn-secondary" type="button" data-i18n="html.join_channel">Dołącz do kanału</button>
+            </div>
+            <div id="empty-state-shortcuts" class="zirc-empty-state-shortcuts" aria-label="Skróty klawiszowe" data-i18n-aria-label="html.shortcuts">
+              <span class="zirc-empty-state-shortcut"><kbd class="zirc-empty-state-kbd">Ctrl+K</kbd> <span data-i18n="html.shortcut_quick_switch">Szybki wybór</span></span>
+              <span class="zirc-empty-state-shortcut"><kbd class="zirc-empty-state-kbd">Ctrl+F</kbd> <span data-i18n="html.shortcut_search">Szukaj w kanale</span></span>
+              <span class="zirc-empty-state-shortcut"><kbd class="zirc-empty-state-kbd">/join</kbd> <span data-i18n="html.shortcut_join">Dołącz do kanału</span></span>
+            </div>
+          </div>
+        </div>
+        <div id="timeline-items" class="zirc-timeline" dir="auto"></div>
       </div>
 
-      <div id="typing-indicator" class="typing-indicator" aria-live="polite" hidden></div>
+      <button id="btn-jump-bottom" class="zirc-jump-bottom" type="button" hidden>↓ Wróć na dół</button>
 
-      <section id="composer-container" class="composer-container" aria-label="Pole wiadomości">
-        <div id="reply-bar" class="reply-bar" hidden>
-          <span class="reply-bar-label">Odpowiedź do</span>
-          <span id="reply-bar-nick" class="reply-bar-nick"></span>
-          <span id="reply-bar-preview" class="reply-bar-preview"></span>
-          <button id="btn-cancel-reply" class="icon-btn" type="button" aria-label="Anuluj odpowiedź (Escape)">×</button>
+      <div id="typing-indicator" class="zirc-typing-bar" aria-live="polite" hidden></div>
+
+      <!-- i18n: TASK-10.01 -->
+      <section id="composer-container" class="zirc-composer-wrap" aria-label="Pole wiadomości" data-i18n-aria-label="composer.aria_label">
+        <div id="reply-bar" class="zirc-reply-bar" hidden>
+          <span class="zirc-reply-bar-label" data-i18n="composer.reply_to">Odpowiedź do</span>
+          <span id="reply-bar-nick" class="zirc-reply-bar-nick"></span>
+          <span id="reply-bar-preview" class="zirc-reply-bar-preview"></span>
+          <button id="btn-cancel-reply" class="zirc-icon-btn" type="button" aria-label="Anuluj odpowiedź (Escape)" data-i18n-aria-label="composer.cancel_reply"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
 
-        <div id="autocomplete-popup" class="autocomplete-popup" role="listbox" aria-label="Podpowiedzi" hidden></div>
+        <div id="autocomplete-popup" class="zirc-autocomplete" role="listbox" aria-label="Podpowiedzi" data-i18n-aria-label="composer.autocomplete" hidden></div>
 
-        <div class="composer-input-row">
-          <label for="composer-input" class="sr-only">Wiadomość</label>
-          <textarea id="composer-input" class="composer-input" dir="auto" rows="1" placeholder="Napisz wiadomość..." autocomplete="off" spellcheck="true" aria-autocomplete="list" aria-controls="autocomplete-popup"></textarea>
-          <button id="btn-send-message" class="icon-btn send-btn" type="button" aria-label="Wyślij wiadomość">↵</button>
+        <div class="zirc-composer">
+          <label for="composer-input" class="sr-only" data-i18n="composer.message_label">Wiadomość</label>
+          <textarea id="composer-input" class="zirc-composer-input" dir="auto" rows="1" placeholder="Napisz wiadomość…" data-i18n-placeholder="composer.placeholder" autocomplete="off" spellcheck="true" aria-autocomplete="list" aria-controls="autocomplete-popup"></textarea>
+          <button id="btn-send-message" class="zirc-send-btn" type="button" aria-label="Wyślij wiadomość" data-i18n-aria-label="composer.send_message"><svg class="zirc-icon zirc-icon--md" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M21 3L3 10l7 3l3 7l8-17zM10 13l5-5"/></svg></button>
         </div>
 
-        <div class="composer-meta">
-          <span id="composer-warning" class="composer-warning" role="status" hidden></span>
-          <span id="composer-byte-counter" class="composer-byte-counter" aria-label="Liczba bajtów UTF-8">0 / 400 B</span>
+        <div class="zirc-composer-meta">
+          <span id="composer-warning" class="zirc-composer-warning" role="status" hidden></span>
+          <span id="composer-byte-counter" class="zirc-byte-counter" aria-label="Liczba bajtów UTF-8" data-i18n-aria-label="composer.byte_counter_aria">0 / 400 B</span>
         </div>
       </section>
     </main>
 
+    <div
+      id="context-resizer"
+      class="zirc-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Zmień szerokość panelu kontekstowego" data-i18n-aria-label="html.context_resizer"
+      aria-controls="context-panel"
+      aria-valuemin="240"
+      aria-valuemax="320"
+      aria-valuenow="264"
+      tabindex="0"
+    ></div>
+
     <!-- Zone 4: Context Panel (Members / Search / Thread) -->
-    <aside id="context-panel" class="context-panel" aria-label="Panel kontekstowy">
-      <header class="context-header">
-        <div class="context-tabs" role="tablist" aria-label="Zakładki panelu kontekstowego">
-          <button id="tab-members" class="context-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-members">Użytkownicy</button>
-          <button id="tab-search" class="context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-search" tabindex="-1">Szukaj</button>
-          <button id="tab-thread" class="context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-thread" tabindex="-1">Wątek</button>
+    <aside id="context-panel" class="zirc-context" aria-label="Panel kontekstowy" data-i18n-aria-label="html.context_panel">
+      <header class="zirc-context-header">
+        <div class="zirc-context-tabs" role="tablist" aria-label="Zakładki panelu kontekstowego" data-i18n-aria-label="html.context_tabs">
+          <button id="tab-members" class="zirc-context-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-members" data-i18n="html.tab_members">Użytkownicy</button>
+          <button id="tab-search" class="zirc-context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-search" tabindex="-1" data-i18n="html.tab_search">Szukaj</button>
+          <button id="tab-thread" class="zirc-context-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-thread" tabindex="-1" data-i18n="html.tab_thread">Wątek</button>
         </div>
-        <button id="btn-close-context" class="icon-btn" type="button" aria-label="Zamknij panel kontekstowy">×</button>
+        <button id="btn-close-context" class="zirc-icon-btn" type="button" aria-label="Zamknij panel kontekstowy" data-i18n-aria-label="html.close_context" aria-controls="context-panel"><svg class="zirc-icon zirc-icon--sm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </header>
 
-      <div id="panel-members" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-members">
-        <div id="members-groups" class="members-groups"></div>
-      </div>
-
-      <div id="panel-search" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-search" hidden>
-        <div class="search-controls">
-          <label for="channel-search-input" class="sr-only">Szukaj w historii kanału</label>
-          <input id="channel-search-input" class="input-field" type="search" placeholder="Szukaj w kanale..." autocomplete="off" spellcheck="false">
+      <div id="panel-members" class="zirc-context-body" role="tabpanel" aria-labelledby="tab-members">
+        <div class="zirc-members-filter">
+          <label for="members-filter-input" class="sr-only" data-i18n="members.filter_label">Filtruj użytkowników</label>
+          <input id="members-filter-input" class="zirc-input" type="search" placeholder="Filtruj użytkowników..." data-i18n-placeholder="members.filter_placeholder" autocomplete="off" spellcheck="false" aria-controls="members-groups">
+          <!-- i18n: TASK-10.01 -->
+          <span id="members-count" class="zirc-members-count" aria-live="polite"></span>
         </div>
-        <ul id="search-results-list" class="search-results-list" role="list"></ul>
+        <div id="members-groups" class="zirc-members-groups"></div>
       </div>
 
-      <div id="panel-thread" class="context-tabpanel" role="tabpanel" aria-labelledby="tab-thread" hidden>
-        <div id="thread-header" class="thread-header" hidden></div>
-        <div id="thread-messages" class="thread-messages"></div>
+      <div id="panel-search" class="zirc-context-body" role="tabpanel" aria-labelledby="tab-search" hidden>
+        <div class="zirc-search-controls">
+          <label for="channel-search-input" class="sr-only" data-i18n="search.history_label">Szukaj w historii</label>
+          <input id="channel-search-input" class="zirc-input" type="search" placeholder="Szukaj (from:nick)..." data-i18n-placeholder="search.placeholder" aria-describedby="search-syntax-hint" autocomplete="off" spellcheck="false">
+          <label for="search-scope" class="sr-only" data-i18n="search.scope_label">Zakres wyszukiwania</label>
+          <select id="search-scope" class="zirc-input zirc-search-scope" aria-label="Zakres wyszukiwania" data-i18n-aria-label="search.scope_label">
+            <option value="channel" data-i18n="search.scope_channel">Kanał</option>
+            <option value="server" data-i18n="search.scope_server">Sieć</option>
+            <option value="all" data-i18n="search.scope_all">Wszystkie</option>
+          </select>
+          <div class="zirc-search-dates">
+            <label for="search-after-date" class="sr-only">Od daty</label>
+            <input id="search-after-date" class="zirc-input zirc-search-date" type="date" aria-label="Od daty" title="Od daty (after:YYYY-MM-DD)">
+            <label for="search-before-date" class="sr-only">Do daty</label>
+            <input id="search-before-date" class="zirc-input zirc-search-date" type="date" aria-label="Do daty" title="Do daty (before:YYYY-MM-DD)">
+          </div>
+          <!-- i18n: TASK-10.01 -->
+          <p id="search-syntax-hint" class="zirc-search-hint" data-i18n="search.syntax_hint">Filtry: from:nick after:YYYY-MM-DD before:YYYY-MM-DD * ?</p>
+        </div>
+        <ul id="search-results-list" class="zirc-search-results" role="list" aria-live="polite"></ul>
+      </div>
+
+      <!-- i18n: TASK-10.01 -->
+      <div id="panel-thread" class="zirc-context-body" role="tabpanel" aria-labelledby="tab-thread" hidden>
+        <div id="thread-header" class="zirc-thread-header" hidden></div>
+        <div id="thread-messages" class="zirc-thread-messages" role="log" aria-live="polite"></div>
+        <div id="thread-composer" class="zirc-thread-composer" hidden>
+          <label for="thread-composer-input" class="sr-only" data-i18n="thread.reply_label">Odpowiedz w wątku</label>
+          <textarea id="thread-composer-input" class="zirc-input zirc-thread-composer-input" dir="auto" rows="2" placeholder="Odpowiedz w wątku…" data-i18n-placeholder="thread.placeholder" aria-label="Odpowiedz w wątku" data-i18n-aria-label="thread.input_aria" autocomplete="off" spellcheck="true"></textarea>
+          <div class="zirc-thread-composer-actions">
+            <button id="btn-thread-send" class="zirc-send-btn" type="button" aria-label="Wyślij odpowiedź w wątku" data-i18n-aria-label="thread.send_aria" data-i18n="thread.send">Wyślij</button>
+          </div>
+        </div>
       </div>
     </aside>
+
+    <div id="drawer-backdrop" class="zirc-backdrop" aria-hidden="true" hidden></div>
   </div>
 
-  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <div id="settings-view" class="zirc-settings-overlay" hidden></div>
+  <div id="raw-log-container"></div>
 
+  <script src="i18n/pl.js" defer></script>
+  <script src="i18n/en.js" defer></script>
+  <script src="js/i18n.js" defer></script>
+  <script src="js/icons.js" defer></script>
+  <script src="js/context-menu.js" defer></script>
   <script src="js/layout.js" defer></script>
   <script src="js/composer.js" defer></script>
   <script src="js/chat.js" defer></script>
   <script src="js/onboarding.js" defer></script>
+  <script src="js/network-modal.js" defer></script>
+  <script src="js/join-modal.js" defer></script>
   <script src="js/shortcuts.js" defer></script>
+  <script src="js/settings.js" defer></script>
+  <script src="js/raw-log.js" defer></script>
+  <script src="js/app.js" defer></script>
 </body>
 </html>

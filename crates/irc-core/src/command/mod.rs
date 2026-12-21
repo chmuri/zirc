@@ -77,6 +77,50 @@ pub enum SlashCommand {
         /// Optional command name to inspect.
         command: Option<String>,
     },
+    /// `/query <nick>`
+    Query {
+        /// Target nickname for the private conversation buffer.
+        target: String,
+    },
+    /// `/ignore <nick>`
+    Ignore {
+        /// Nickname pattern to ignore.
+        nick: String,
+    },
+    /// `/unignore <nick>`
+    Unignore {
+        /// Nickname pattern to remove from the ignore list.
+        nick: String,
+    },
+    /// `/ban <target> [mask]`
+    Ban {
+        /// Target channel or nickname.
+        target: String,
+        /// Optional ban mask (defaults to the target nickname in the active channel).
+        mask: Option<String>,
+    },
+    /// `/list [filter]`
+    List {
+        /// Optional channel-list filter.
+        filter: Option<String>,
+    },
+    /// `/raw <line>`
+    Raw {
+        /// Raw IRC line to send to the server.
+        line: String,
+    },
+    /// `/quote <line>`
+    Quote {
+        /// Raw IRC line to send to the server.
+        line: String,
+    },
+    /// `/notice <target> <text>`
+    Notice {
+        /// Target nick or channel.
+        target: String,
+        /// Notice text.
+        text: String,
+    },
 }
 
 /// Errors produced when parsing a slash command input line.
@@ -225,6 +269,75 @@ pub fn parse_slash_command(input: &str) -> Result<SlashCommand, SlashCommandErro
                 first.to_ascii_lowercase()
             }),
         }),
+        "query" => {
+            if rest.is_empty() {
+                return Err(missing("query", "target"));
+            }
+            let (target, _) = split_first_word(rest);
+            Ok(SlashCommand::Query {
+                target: target.to_string(),
+            })
+        }
+        "ignore" => {
+            if rest.is_empty() {
+                return Err(missing("ignore", "nick"));
+            }
+            let (nick, _) = split_first_word(rest);
+            Ok(SlashCommand::Ignore {
+                nick: nick.to_string(),
+            })
+        }
+        "unignore" => {
+            if rest.is_empty() {
+                return Err(missing("unignore", "nick"));
+            }
+            let (nick, _) = split_first_word(rest);
+            Ok(SlashCommand::Unignore {
+                nick: nick.to_string(),
+            })
+        }
+        "ban" => {
+            if rest.is_empty() {
+                return Err(missing("ban", "target"));
+            }
+            let (target, tail) = split_first_word(rest);
+            Ok(SlashCommand::Ban {
+                target: target.to_string(),
+                mask: (!tail.is_empty()).then(|| tail.to_string()),
+            })
+        }
+        "list" => Ok(SlashCommand::List {
+            filter: (!rest.is_empty()).then(|| rest.to_string()),
+        }),
+        "raw" => {
+            if rest.is_empty() {
+                return Err(missing("raw", "line"));
+            }
+            Ok(SlashCommand::Raw {
+                line: rest.to_string(),
+            })
+        }
+        "quote" => {
+            if rest.is_empty() {
+                return Err(missing("quote", "line"));
+            }
+            Ok(SlashCommand::Quote {
+                line: rest.to_string(),
+            })
+        }
+        "notice" => {
+            if rest.is_empty() {
+                return Err(missing("notice", "target"));
+            }
+            let (target, text) = split_first_word(rest);
+            if text.is_empty() {
+                return Err(missing("notice", "text"));
+            }
+            Ok(SlashCommand::Notice {
+                target: target.to_string(),
+                text: text.to_string(),
+            })
+        }
         _ => Err(SlashCommandError::UnknownCommand(cmd)),
     }
 }
@@ -236,6 +349,7 @@ pub fn help_lines() -> &'static [&'static str] {
         "/join <channel> [key]",
         "/part [channel] [reason]",
         "/msg <target> <text>",
+        "/query <nick>",
         "/me <action>",
         "/nick <new_nick>",
         "/topic [new_topic]",
@@ -243,11 +357,51 @@ pub fn help_lines() -> &'static [&'static str] {
         "/back",
         "/whois <nick>",
         "/kick <nick> [reason]",
+        "/ban <target> [mask]",
         "/mode <target> <modes>",
+        "/list [filter]",
+        "/notice <target> <text>",
+        "/raw <line>",
+        "/quote <line>",
         "/quit [reason]",
         "/clear",
+        "/ignore <nick>",
+        "/unignore <nick>",
         "/help [command]",
     ]
+}
+
+/// Returns detailed usage help for a single slash command, if known.
+///
+/// The command name is matched case-insensitively and may include a leading `/`.
+#[must_use]
+pub fn help_detail(command: &str) -> Option<&'static str> {
+    let normalized = command.trim().trim_start_matches('/').to_ascii_lowercase();
+    match normalized.as_str() {
+        "join" => Some("/join <channel> [key] — Join a channel, optionally supplying a key."),
+        "part" => Some("/part [channel] [reason] — Leave a channel or close a private buffer."),
+        "msg" => Some("/msg <target> <text> — Send a private message to a nick or channel."),
+        "query" => Some("/query <nick> — Open a private conversation buffer with a user."),
+        "me" => Some("/me <action> — Send a CTCP ACTION in the active channel."),
+        "nick" => Some("/nick <new_nick> — Request a new nickname."),
+        "topic" => Some("/topic [new_topic] — Show or change the active channel topic."),
+        "away" => Some("/away [message] — Mark yourself away with an optional message."),
+        "back" => Some("/back — Clear your away status."),
+        "whois" => Some("/whois <nick> — Request WHOIS information for a user."),
+        "kick" => Some("/kick <nick> [reason] — Kick a user from the active channel."),
+        "ban" => Some("/ban <target> [mask] — Set a channel ban mask (requires operator status)."),
+        "mode" => Some("/mode <target> <modes> — Change channel or user modes."),
+        "list" => Some("/list [filter] — Request the server channel list, optionally filtered."),
+        "notice" => Some("/notice <target> <text> — Send a NOTICE to a nick or channel."),
+        "raw" => Some("/raw <line> — Send a raw IRC line directly to the server (use with care)."),
+        "quote" => Some("/quote <line> — Alias for /raw; send a raw IRC line to the server."),
+        "quit" => Some("/quit [reason] — Disconnect from the server with an optional reason."),
+        "clear" => Some("/clear — Clear the active buffer scrollback."),
+        "ignore" => Some("/ignore <nick> — Hide messages from a nick or wildcard pattern."),
+        "unignore" => Some("/unignore <nick> — Stop hiding messages from a nick or pattern."),
+        "help" => Some("/help [command] — List commands or show detailed help for one command."),
+        _ => None,
+    }
 }
 
 fn split_first_word(input: &str) -> (&str, &str) {
@@ -326,5 +480,129 @@ mod tests {
                 arg: "channel",
             })
         );
+    }
+
+    #[test]
+    fn parses_extended_slash_commands_case_insensitively() {
+        assert_eq!(
+            parse_slash_command("/QUERY Bob"),
+            Ok(SlashCommand::Query {
+                target: "Bob".to_string(),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/ignore Alice"),
+            Ok(SlashCommand::Ignore {
+                nick: "Alice".to_string(),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/UnIgnore Alice"),
+            Ok(SlashCommand::Unignore {
+                nick: "Alice".to_string(),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/ban #rust *!*@spam.example"),
+            Ok(SlashCommand::Ban {
+                target: "#rust".to_string(),
+                mask: Some("*!*@spam.example".to_string()),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/ban bob"),
+            Ok(SlashCommand::Ban {
+                target: "bob".to_string(),
+                mask: None,
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/list"),
+            Ok(SlashCommand::List { filter: None })
+        );
+        assert_eq!(
+            parse_slash_command("/LIST rust"),
+            Ok(SlashCommand::List {
+                filter: Some("rust".to_string()),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/raw PRIVMSG #rust :hello world"),
+            Ok(SlashCommand::Raw {
+                line: "PRIVMSG #rust :hello world".to_string(),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/quote WHOIS bob"),
+            Ok(SlashCommand::Quote {
+                line: "WHOIS bob".to_string(),
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/notice bob hello there"),
+            Ok(SlashCommand::Notice {
+                target: "bob".to_string(),
+                text: "hello there".to_string(),
+            })
+        );
+    }
+
+    #[test]
+    fn extended_commands_require_arguments() {
+        for (input, command, arg) in [
+            ("/query", "query", "target"),
+            ("/ignore", "ignore", "nick"),
+            ("/unignore", "unignore", "nick"),
+            ("/ban", "ban", "target"),
+            ("/raw", "raw", "line"),
+            ("/quote", "quote", "line"),
+            ("/notice", "notice", "target"),
+            ("/notice bob", "notice", "text"),
+        ] {
+            assert_eq!(
+                parse_slash_command(input),
+                Err(SlashCommandError::MissingArgument {
+                    command: command.to_string(),
+                    arg,
+                }),
+                "input: {input}"
+            );
+        }
+    }
+
+    #[test]
+    fn help_lists_all_commands_and_provides_details() {
+        let lines = help_lines();
+        for expected in [
+            "/query",
+            "/ignore",
+            "/unignore",
+            "/ban",
+            "/list",
+            "/raw",
+            "/quote",
+            "/notice",
+            "/join",
+            "/help",
+        ] {
+            assert!(
+                lines.iter().any(|line| line.starts_with(expected)),
+                "help_lines missing {expected}"
+            );
+        }
+        for line in lines {
+            let name = line
+                .strip_prefix('/')
+                .and_then(|rest| rest.split_whitespace().next())
+                .unwrap_or("");
+            let detail = help_detail(name);
+            assert!(detail.is_some(), "missing help_detail for /{name}");
+            assert!(
+                detail.is_some_and(|text| text.starts_with(&format!("/{name}"))),
+                "help_detail for /{name} should start with its usage"
+            );
+        }
+        assert!(help_detail("/JOIN").is_some_and(|text| text.contains("Join a channel")));
+        assert_eq!(help_detail("bogus"), None);
     }
 }

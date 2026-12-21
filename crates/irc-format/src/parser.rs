@@ -1,7 +1,10 @@
 //! mIRC/hex formatting parser and regex-free semantic tokenizer.
 
 use crate::wcag::{ensure_min_contrast, min_contrast_for_theme, mirc_color, theme_palette};
-use crate::{FormatError, Rgb, SpanKind, TextSpan, TextStyle, ThemeId, sanitize_external_url};
+use crate::{
+    FormatError, Rgb, SpanKind, TextSpan, TextStyle, ThemeId, sanitize_external_url,
+    sanitize_remote_cow,
+};
 
 /// Hard upper bound on formatted input byte length to prevent unbounded allocations.
 pub const MAX_FORMAT_INPUT_LEN: usize = 65_536;
@@ -30,6 +33,10 @@ pub fn parse_formatted_with_mentions(
             max: MAX_FORMAT_INPUT_LEN,
         });
     }
+
+    // Sanitize ANSI/control/Bidi while preserving mIRC formatting codes before tokenizing.
+    let sanitized = sanitize_remote_cow(input);
+    let input = sanitized.as_ref();
 
     let palette = theme_palette(theme);
     let min_contrast = min_contrast_for_theme(theme);

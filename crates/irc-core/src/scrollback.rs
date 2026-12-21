@@ -393,13 +393,20 @@ mod tests {
             timestamp_ms: ts,
             sender: sender.to_string(),
             sender_key: NickKey::normalize(sender, CaseMapping::Rfc1459),
+            sender_prefix: None,
             coalesced: false,
+            kind: crate::coalesce::MessageKind::Chat,
+            system_event: None,
+            system_detail: None,
             spans: vec![TextSpan {
                 kind: irc_format::SpanKind::Text,
                 text: text.to_string(),
                 style: TextStyle::default(),
             }],
             reply_to: None,
+            avatar_data_uri: None,
+            nick_color_hex: None,
+            delivery: None,
         }
     }
 

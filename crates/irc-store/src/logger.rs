@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::thread::{self, JoinHandle};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::{LogRecord, StoreError};
 
@@ -67,6 +68,135 @@ pub fn format_rfc3339_utc(timestamp_secs: u64) -> String {
         "{:04}-{:02}-{:02}T{hour:02}:{min:02}:{sec:02}Z",
         d.year, d.month, d.day
     )
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Parses the leading `YYYY-MM-DD` date prefix of a log file name into days
+/// since the Unix epoch. Returns `None` for non-date file names.
+fn parse_log_file_date(name: &str) -> Option<i64> {
+    let bytes = name.as_bytes();
+    if bytes.len() < 10 {
+        return None;
+    }
+    if bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    let digits = |range: std::ops::Range<usize>| -> Option<i64> {
+        let mut value = 0i64;
+        for &byte in bytes.get(range)? {
+            if !byte.is_ascii_digit() {
+                return None;
+            }
+            value = value * 10 + i64::from(byte - b'0');
+        }
+        Some(value)
+    };
+    let year = digits(0..4)?;
+    let month = digits(5..7)?;
+    let day = digits(8..10)?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    let civil = civil_from_days(days);
+    if i64::from(civil.year) != year
+        || i64::from(civil.month) != month
+        || i64::from(civil.day) != day
+    {
+        return None;
+    }
+    Some(days)
+}
+
+fn file_mtime_secs(path: &Path) -> Option<u64> {
+    fs::metadata(path)
+        .ok()?
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(|duration| duration.as_secs())
+}
+
+/// Removes chat log files older than `retention_days` from `logs_dir`.
+///
+/// Files are matched by the leading `YYYY-MM-DD` UTC date in their name; files
+/// without a date prefix fall back to their modification time. A retention
+/// value of `0` disables pruning (unlimited retention). Only regular files
+/// nested under two directory levels inside `logs_dir` are considered; symlinks
+/// and directories are never removed, and nothing outside `logs_dir` is touched.
+///
+/// Returns the number of removed files. A missing `logs_dir` yields `Ok(0)`.
+pub fn prune_logs(logs_dir: &Path, retention_days: u32) -> Result<usize, StoreError> {
+    if retention_days == 0 {
+        return Ok(0);
+    }
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let cutoff_secs = now_secs.saturating_sub(u64::from(retention_days).saturating_mul(86_400));
+    let cutoff_day = (cutoff_secs / 86_400) as i64;
+
+    let root = match fs::read_dir(logs_dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(err) => return Err(err.into()),
+    };
+
+    let mut removed = 0usize;
+    for network_entry in root {
+        let network_entry = network_entry?;
+        if !network_entry.file_type()?.is_dir() {
+            continue;
+        }
+        let targets = match fs::read_dir(network_entry.path()) {
+            Ok(entries) => entries,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err.into()),
+        };
+        for target_entry in targets {
+            let target_entry = target_entry?;
+            if !target_entry.file_type()?.is_dir() {
+                continue;
+            }
+            let files = match fs::read_dir(target_entry.path()) {
+                Ok(entries) => entries,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(err) => return Err(err.into()),
+            };
+            for file_entry in files {
+                let file_entry = file_entry?;
+                if !file_entry.file_type()?.is_file() {
+                    continue;
+                }
+                let path = file_entry.path();
+                let name = file_entry.file_name().to_string_lossy().into_owned();
+                let expired = match parse_log_file_date(&name) {
+                    Some(day) => day < cutoff_day,
+                    None => file_mtime_secs(&path).is_some_and(|mtime| mtime < cutoff_secs),
+                };
+                if !expired {
+                    continue;
+                }
+                match fs::remove_file(&path) {
+                    Ok(()) => removed = removed.saturating_add(1),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(err) => return Err(err.into()),
+                }
+            }
+        }
+    }
+    Ok(removed)
 }
 
 /// Validates and sanitizes a network or channel name for use as a single path component.

@@ -16,6 +16,9 @@ irc-core.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = ">=0.5, <0.7"
 rustls-pki-types = "1"
+# ADR-0005: reuse the already-present ring crate for audited SASL SCRAM-SHA-256
+# primitives (SHA-256, HMAC, PBKDF2, SystemRandom).
+ring = "0.17"
 
 [dev-dependencies]
 irc-testkit.workspace = true

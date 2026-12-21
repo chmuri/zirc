@@ -44,7 +44,7 @@ fn recv_line(session: &SessionIo) -> String {
         .recv_timeout(IO_TIMEOUT)
         .expect("expected event from session")
     {
-        SessionEvent::LineReceived(line) => line,
+        SessionEvent::LineReceived(line) => String::from_utf8_lossy(&line).into_owned(),
         SessionEvent::Closed(reason) => panic!("unexpected session close: {reason:?}"),
     }
 }

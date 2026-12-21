@@ -1,6 +1,7 @@
 //! Transport layer abstractions, plain TCP connector, structured TLS failure mapping,
 //! and the rustls-backed [`TlsConnector`] implementation.
 
+pub mod proxy;
 pub mod tls;
 
 use std::io::Write;
@@ -9,6 +10,7 @@ use std::time::Duration;
 
 use crate::{ClientError, TlsConnector, TlsFailureKind, TransportStream};
 
+pub use proxy::{ProxyConfig, ProxyKind, connect_via_proxy};
 pub use tls::RustlsConnector;
 
 /// Transport security mode for an IRC server connection.
@@ -37,6 +39,8 @@ pub struct TransportConfig {
     pub read_timeout: Option<Duration>,
     /// Optional socket write timeout.
     pub write_timeout: Option<Duration>,
+    /// Optional SOCKS5 or HTTP `CONNECT` proxy configuration.
+    pub proxy: Option<ProxyConfig>,
 }
 
 impl Default for TransportConfig {
@@ -48,6 +52,7 @@ impl Default for TransportConfig {
             connect_timeout: Duration::from_secs(15),
             read_timeout: Some(Duration::from_secs(5)),
             write_timeout: Some(Duration::from_secs(15)),
+            proxy: None,
         }
     }
 }
@@ -118,40 +123,52 @@ pub fn connect_transport(
     config: &TransportConfig,
     tls: &dyn TlsConnector,
 ) -> Result<Box<dyn TransportStream>, ClientError> {
-    let addrs = resolve_addrs(&config.host, config.port)?;
+    let stream = if let Some(proxy) = &config.proxy {
+        connect_via_proxy(
+            proxy,
+            &config.host,
+            config.port,
+            config.connect_timeout,
+            config.read_timeout,
+            config.write_timeout,
+        )?
+    } else {
+        let addrs = resolve_addrs(&config.host, config.port)?;
 
-    let mut last_err: Option<std::io::Error> = None;
-    let mut connected: Option<(TcpStream, SocketAddr)> = None;
+        let mut last_err: Option<std::io::Error> = None;
+        let mut connected: Option<(TcpStream, SocketAddr)> = None;
 
-    for addr in addrs {
-        if config.tls_mode == TlsMode::PlainLoopback && !addr.ip().is_loopback() {
-            return Err(ClientError::Io(std::io::Error::new(
-                std::io::ErrorKind::PermissionDenied,
-                "plain loopback mode refuses non-loopback addresses",
-            )));
-        }
-        match TcpStream::connect_timeout(&addr, config.connect_timeout) {
-            Ok(stream) => {
-                connected = Some((stream, addr));
-                break;
+        for addr in addrs {
+            if config.tls_mode == TlsMode::PlainLoopback && !addr.ip().is_loopback() {
+                return Err(ClientError::Io(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "plain loopback mode refuses non-loopback addresses",
+                )));
             }
-            Err(err) => last_err = Some(err),
+            match TcpStream::connect_timeout(&addr, config.connect_timeout) {
+                Ok(stream) => {
+                    connected = Some((stream, addr));
+                    break;
+                }
+                Err(err) => last_err = Some(err),
+            }
         }
-    }
 
-    let (stream, _addr) = connected.ok_or_else(|| {
-        ClientError::Io(last_err.unwrap_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotConnected, "failed to connect")
-        }))
-    })?;
+        let (stream, _addr) = connected.ok_or_else(|| {
+            ClientError::Io(last_err.unwrap_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::NotConnected, "failed to connect")
+            }))
+        })?;
 
-    let _ = stream.set_nodelay(true);
-    if let Some(timeout) = config.read_timeout {
-        stream.set_read_timeout(Some(timeout))?;
-    }
-    if let Some(timeout) = config.write_timeout {
-        stream.set_write_timeout(Some(timeout))?;
-    }
+        let _ = stream.set_nodelay(true);
+        if let Some(timeout) = config.read_timeout {
+            stream.set_read_timeout(Some(timeout))?;
+        }
+        if let Some(timeout) = config.write_timeout {
+            stream.set_write_timeout(Some(timeout))?;
+        }
+        stream
+    };
 
     match config.tls_mode {
         TlsMode::Tls => tls.upgrade(stream, &config.host),
@@ -206,6 +223,7 @@ mod tests {
             connect_timeout: Duration::from_secs(2),
             read_timeout: Some(Duration::from_secs(1)),
             write_timeout: Some(Duration::from_secs(1)),
+            proxy: None,
         };
         let err = match connect_transport(&config, &UnavailableTlsConnector) {
             Ok(_) => panic!("expected TlsBackendUnavailable"),
@@ -225,6 +243,7 @@ mod tests {
             connect_timeout: Duration::from_secs(2),
             read_timeout: Some(Duration::from_secs(1)),
             write_timeout: Some(Duration::from_secs(1)),
+            proxy: None,
         };
         let mut stream = connect_transport(&config, &UnavailableTlsConnector)
             .expect("plain loopback should connect");
@@ -242,6 +261,7 @@ mod tests {
             connect_timeout: Duration::from_millis(100),
             read_timeout: None,
             write_timeout: None,
+            proxy: None,
         };
         let err = match connect_transport(&config, &UnavailableTlsConnector) {
             Ok(_) => panic!("expected PermissionDenied for non-loopback"),

@@ -42,6 +42,24 @@ pub struct MockConfig {
     pub caps: String,
     /// Optional fault or burst scenario.
     pub scenario: FaultScenario,
+    /// Optional `NAMES` tokens (`353`/`366`) sent after a successful `JOIN`.
+    /// Empty by default so existing clients see the legacy behavior.
+    pub names_on_join: Vec<String>,
+    /// Optional raw IRC lines sent right after a successful `JOIN`.
+    /// Empty by default so existing clients see the legacy behavior.
+    pub post_join_lines: Vec<String>,
+    /// Echo client `PRIVMSG` lines back with a `msgid` tag (simulates `echo-message`).
+    /// Disabled by default so existing clients see the legacy behavior.
+    pub echo_privmsg: bool,
+    /// Reply to the next `PRIVMSG` with the given error numeric instead of echoing.
+    pub fail_privmsg_with_numeric: Option<u16>,
+    /// Reply to the next `PRIVMSG` with an IRCv3 `FAIL PRIVMSG` standard reply.
+    pub fail_privmsg_with_fail: bool,
+    /// Optional opt-in `LIST` reply entries `(channel, user_count, topic)`.
+    /// When empty the mock ignores `LIST` (legacy behavior).
+    pub list_response: Vec<(String, u32, String)>,
+    /// Optional numeric error reply to every `JOIN` (e.g. `473`, `474`, `475`).
+    pub join_error: Option<u16>,
 }
 
 impl Default for MockConfig {
@@ -50,6 +68,13 @@ impl Default for MockConfig {
             server_name: DEFAULT_SERVER_NAME.to_owned(),
             caps: DEFAULT_CAPS.to_owned(),
             scenario: FaultScenario::None,
+            names_on_join: Vec::new(),
+            post_join_lines: Vec::new(),
+            echo_privmsg: false,
+            fail_privmsg_with_numeric: None,
+            fail_privmsg_with_fail: false,
+            list_response: Vec::new(),
+            join_error: None,
         }
     }
 }
@@ -163,6 +188,7 @@ struct ClientState {
     sasl_pending: bool,
     nick_rejected_once: bool,
     lines_seen: usize,
+    echo_counter: usize,
 }
 
 impl ClientState {
@@ -175,6 +201,7 @@ impl ClientState {
             sasl_pending: false,
             nick_rejected_once: false,
             lines_seen: 0,
+            echo_counter: 0,
         }
     }
 
@@ -393,9 +420,32 @@ fn handle_command(
         "JOIN" => {
             let channel = arg1.strip_prefix(':').unwrap_or(arg1);
             let nick = state.current_nick().to_owned();
+            if let Some(code) = config.join_error {
+                write_line(
+                    stream,
+                    &format!(":{srv} {code} {nick} {channel} :Cannot join channel"),
+                )?;
+                return Ok(());
+            }
             write_line(stream, &format!(":{nick}!u@mock JOIN {channel}"))?;
+            if !config.names_on_join.is_empty() {
+                write_line(
+                    stream,
+                    &format!(
+                        ":{srv} 353 {nick} = {channel} :{}",
+                        config.names_on_join.join(" ")
+                    ),
+                )?;
+                write_line(
+                    stream,
+                    &format!(":{srv} 366 {nick} {channel} :End of /NAMES list"),
+                )?;
+            }
             if let FaultScenario::BurstOnJoin { count, batched } = config.scenario {
                 send_burst(stream, channel, count, batched)?;
+            }
+            for extra in &config.post_join_lines {
+                write_line(stream, extra)?;
             }
         }
         "PART" => {
@@ -404,7 +454,54 @@ fn handle_command(
             write_line(stream, &format!(":{nick}!u@mock PART {channel}"))?;
         }
         "PRIVMSG" | "TAGMSG" => {
-            // Recorded above; mock does not echo own PRIVMSG unless echoed explicitly.
+            // Recorded above; optional opt-in echo/error simulation for delivery tests.
+            if cmd == "PRIVMSG" {
+                let stripped = if line.starts_with('@') {
+                    line.split_once(' ').map(|(_, rest)| rest).unwrap_or(line)
+                } else {
+                    line
+                };
+                let mut parts = stripped.splitn(3, ' ');
+                let _ = parts.next();
+                let target = parts.next().unwrap_or("");
+                let text = parts.next().unwrap_or("").strip_prefix(':').unwrap_or("");
+                let nick = state.current_nick().to_owned();
+                if let Some(code) = config.fail_privmsg_with_numeric {
+                    write_line(
+                        stream,
+                        &format!(":{srv} {code} {nick} {target} :Cannot send to target"),
+                    )?;
+                } else if config.fail_privmsg_with_fail {
+                    write_line(
+                        stream,
+                        &format!(
+                            "FAIL PRIVMSG ERR_CANNOTSENDTOCHAN {target} :Cannot send to target"
+                        ),
+                    )?;
+                } else if config.echo_privmsg {
+                    state.echo_counter += 1;
+                    write_line(
+                        stream,
+                        &format!(
+                            "@msgid=mock-echo-{} :{nick}!u@mock PRIVMSG {target} :{text}",
+                            state.echo_counter
+                        ),
+                    )?;
+                }
+            }
+        }
+        "LIST" => {
+            if !config.list_response.is_empty() {
+                let nick = state.current_nick().to_owned();
+                write_line(stream, &format!(":{srv} 321 {nick} Channel :Channel list"))?;
+                for (channel, users, topic) in &config.list_response {
+                    write_line(
+                        stream,
+                        &format!(":{srv} 322 {nick} {channel} {users} :{topic}"),
+                    )?;
+                }
+                write_line(stream, &format!(":{srv} 323 {nick} :End of /LIST"))?;
+            }
         }
         "CHATHISTORY" => {
             let mut rest = line.split_whitespace();

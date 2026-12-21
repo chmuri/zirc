@@ -8,12 +8,17 @@
 
 pub mod batcher;
 pub mod cap;
+pub mod engine;
 pub mod rate_limit;
 pub mod reconnect;
 pub mod sasl;
 pub mod session;
 pub mod transport;
 pub mod watchdog;
+
+pub use engine::{
+    ConfigSink, Engine, EngineHooks, EngineLogRecord, EngineServerConfig, ExportSink, LogSink,
+};
 
 use std::fmt;
 use std::io::{Read, Write};
@@ -123,6 +128,13 @@ pub struct EngineConfig {
     pub ping_idle_interval: Duration,
     /// Maximum wait for `PONG` before declaring a half-open connection dead.
     pub ping_timeout: Duration,
+    /// Active visual theme used for WCAG-safe colors in message payloads.
+    pub theme: irc_core::irc_format::ThemeId,
+    /// Whether the bounded raw protocol log ring buffer captures lines at startup.
+    ///
+    /// Mirrors persisted `[advanced] raw_log`; runtime toggles arrive through
+    /// `Command::UpdateConfig`.
+    pub raw_log: bool,
 }
 
 impl Default for EngineConfig {
@@ -132,6 +144,8 @@ impl Default for EngineConfig {
             event_batch_window: Duration::from_millis(16),
             ping_idle_interval: Duration::from_secs(90),
             ping_timeout: Duration::from_secs(30),
+            theme: irc_core::irc_format::ThemeId::ModernDark,
+            raw_log: false,
         }
     }
 }

@@ -20,6 +20,9 @@ use irc_proto::parse_raw_message;
 
 const BURST_COUNT: usize = 10_000;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_BATCH_EVENTS: usize = 64;
+const RSS_BUDGET_KIB: i64 = 10 * 1024;
+const TIME_BUDGET: Duration = Duration::from_secs(10);
 
 fn read_vm_rss_kib() -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
@@ -71,6 +74,9 @@ fn stress_10k_message_burst_loopback() {
     let start = Instant::now();
     let mut received = 0usize;
     let mut batch_count = 0usize;
+    let mut batched_messages = 0usize;
+    let mut max_items_per_batch = 0usize;
+    let mut max_events_per_batch = 0usize;
 
     while received < BURST_COUNT {
         match session
@@ -79,7 +85,7 @@ fn stress_10k_message_burst_loopback() {
             .expect("receive burst line")
         {
             SessionEvent::LineReceived(line) => {
-                let parsed = parse_raw_message(line.as_bytes()).expect("parse burst line");
+                let parsed = parse_raw_message(&line).expect("parse burst line");
                 let text = parsed
                     .params
                     .last()
@@ -100,22 +106,35 @@ fn stress_10k_message_burst_loopback() {
                     timestamp_ms: 1_700_000_000_000 + received as u64,
                     sender: "alice".to_owned(),
                     sender_key: NickKey::normalize("alice", CaseMapping::Rfc1459),
+                    sender_prefix: None,
                     coalesced: received > 0,
+                    kind: irc_core::coalesce::MessageKind::Chat,
+                    system_event: None,
+                    system_detail: None,
                     spans: Vec::new(),
                     reply_to: None,
+                    avatar_data_uri: None,
+                    nick_color_hex: None,
+                    delivery: None,
                 });
 
-                if batcher
-                    .push(
-                        BatchEvent::MessagesAppended {
-                            target: "#bench".to_owned(),
-                            items: vec![received.to_string()],
-                        },
-                        Instant::now(),
-                    )
-                    .is_some()
-                {
+                if let Some(flushed) = batcher.push(
+                    BatchEvent::MessagesAppended {
+                        target: "#bench".to_owned(),
+                        items: vec![received.to_string()],
+                    },
+                    Instant::now(),
+                ) {
                     batch_count += 1;
+                    max_events_per_batch = max_events_per_batch.max(flushed.len());
+                    let mut items_in_batch = 0usize;
+                    for event in &flushed {
+                        if let BatchEvent::MessagesAppended { items, .. } = event {
+                            items_in_batch += items.len();
+                        }
+                    }
+                    batched_messages += items_in_batch;
+                    max_items_per_batch = max_items_per_batch.max(items_in_batch);
                 }
                 received += 1;
             }
@@ -126,8 +145,17 @@ fn stress_10k_message_burst_loopback() {
     }
 
     if !batcher.is_empty() {
-        let _ = batcher.flush();
+        let flushed = batcher.flush();
         batch_count += 1;
+        max_events_per_batch = max_events_per_batch.max(flushed.len());
+        let mut items_in_batch = 0usize;
+        for event in &flushed {
+            if let BatchEvent::MessagesAppended { items, .. } = event {
+                items_in_batch += items.len();
+            }
+        }
+        batched_messages += items_in_batch;
+        max_items_per_batch = max_items_per_batch.max(items_in_batch);
     }
     let elapsed = start.elapsed();
     let rss_after = read_vm_rss_kib();
@@ -138,16 +166,36 @@ fn stress_10k_message_burst_loopback() {
     let msg_per_sec = received as f64 / elapsed.as_secs_f64().max(1e-9);
     let reduction = 100.0 * (1.0 - (batch_count as f64 / received as f64));
     println!(
-        "[perf] 10k loopback burst: {received} msgs in {elapsed:.3?} ({msg_per_sec:.0} msgs/s), batches={batch_count} ({reduction:.1}% UI wake-up reduction), scrollback_len={}",
+        "[perf] 10k loopback burst: {received} msgs in {elapsed:.3?} ({msg_per_sec:.0} msgs/s), batches={batch_count} ({reduction:.1}% UI wake-up reduction), max_events_per_batch={max_events_per_batch}, max_items_per_batch={max_items_per_batch}, scrollback_len={}",
         scrollback.len()
     );
     if let (Some(before), Some(after)) = (rss_before, rss_after) {
         let delta = after as i64 - before as i64;
         println!("[perf] 10k RSS: before={before} KiB, after={after} KiB, delta={delta:+} KiB");
+        assert!(
+            delta < RSS_BUDGET_KIB,
+            "10k burst RSS growth {delta:+} KiB exceeded {RSS_BUDGET_KIB} KiB budget"
+        );
     }
 
     assert_eq!(received, BURST_COUNT);
     assert_eq!(scrollback.len(), BURST_COUNT);
+    assert_eq!(
+        batched_messages, BURST_COUNT,
+        "batcher dropped messages: {batched_messages} of {BURST_COUNT}"
+    );
+    assert!(
+        max_events_per_batch <= MAX_BATCH_EVENTS,
+        "batch exceeded {MAX_BATCH_EVENTS} events: {max_events_per_batch}"
+    );
+    assert!(
+        max_items_per_batch <= MAX_BATCH_EVENTS,
+        "messages batch exceeded {MAX_BATCH_EVENTS} raw events: {max_items_per_batch}"
+    );
+    assert!(
+        elapsed < TIME_BUDGET,
+        "10k burst exceeded {TIME_BUDGET:?} budget: {elapsed:?}"
+    );
     assert!(
         batch_count < BURST_COUNT / 10,
         "batcher did not coalesce enough: {batch_count}"
