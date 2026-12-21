@@ -6153,7 +6153,9 @@ fn take_pending_delivery(
     wire_text: &str,
 ) -> Option<PendingDelivery> {
     let index = slot.pending_deliveries.iter().position(|pending| {
-        pending.target.eq_ignore_ascii_case(target) && pending.wire_text == wire_text
+        pending.target.eq_ignore_ascii_case(target)
+            && (pending.wire_text == wire_text
+                || pending.wire_text.trim_end() == wire_text.trim_end())
     })?;
     Some(slot.pending_deliveries.remove(index))
 }
