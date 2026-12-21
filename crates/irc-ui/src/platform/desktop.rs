@@ -1283,6 +1283,7 @@ pub fn run() -> Result<(), UiError> {
     let engine_config = EngineConfig {
         theme: theme_id_for(&startup_config.appearance.theme),
         raw_log: startup_config.advanced.raw_log,
+        accept_self_signed_tls: startup_config.privacy.tls_policy == "accept-self-signed",
         ..EngineConfig::default()
     };
     let hooks = EngineHooks::default()

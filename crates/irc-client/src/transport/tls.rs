@@ -9,9 +9,10 @@ use std::net::TcpStream;
 use std::path::Path;
 use std::sync::Arc;
 
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
-use rustls::{ClientConfig, ClientConnection, StreamOwned};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme, StreamOwned};
 use rustls_platform_verifier::{BuilderVerifierExt, ConfigVerifierExt};
 
 use crate::transport::classify_tls_error_message;
@@ -36,6 +37,31 @@ impl RustlsConnector {
         }
     }
 
+    /// Builds a connector that accepts self-signed or unknown-issuer server
+    /// certificates while still using the `ring` cryptography provider.
+    ///
+    /// Enabled only when `[privacy] tls_policy = "accept-self-signed"` is
+    /// explicitly configured by the user.
+    #[must_use]
+    pub fn new_accept_self_signed() -> Self {
+        #[allow(deprecated)]
+        // ADR-0001 pins rustls with the `ring` provider in Debian Sid.
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let verifier = Arc::new(AcceptSelfSignedVerifier(Arc::clone(&provider)));
+        let config = match ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+        {
+            Ok(builder) => builder
+                .dangerous()
+                .with_custom_certificate_verifier(verifier)
+                .with_no_client_auth(),
+            Err(_) => ClientConfig::with_platform_verifier(),
+        };
+        Self {
+            config: Arc::new(config),
+        }
+    }
+
     /// Builds a connector with a client certificate chain and private key for
     /// mutual TLS (used by SASL `EXTERNAL`).
     ///
@@ -49,6 +75,8 @@ impl RustlsConnector {
                 "client certificate chain is empty".to_string(),
             )));
         }
+        #[allow(deprecated)]
+        // ADR-0001 pins rustls with the `ring` provider in Debian Sid.
         #[allow(deprecated)]
         // ADR-0001 pins rustls with the `ring` provider in Debian Sid.
         let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -161,6 +189,54 @@ impl TlsConnector for RustlsConnector {
 
 fn map_tls_error(message: String) -> ClientError {
     ClientError::Tls(classify_tls_error_message(&message))
+}
+
+#[derive(Debug)]
+struct AcceptSelfSignedVerifier(Arc<rustls::crypto::CryptoProvider>);
+
+impl ServerCertVerifier for AcceptSelfSignedVerifier {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
 }
 
 #[cfg(test)]

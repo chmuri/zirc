@@ -1266,9 +1266,14 @@ struct EngineTlsConnector {
 }
 
 impl EngineTlsConnector {
-    fn new() -> Self {
+    fn new(accept_self_signed: bool) -> Self {
+        let inner = if accept_self_signed {
+            RustlsConnector::new_accept_self_signed()
+        } else {
+            RustlsConnector::new()
+        };
         Self {
-            inner: RustlsConnector::new(),
+            inner,
             last_socket: Mutex::new(None),
         }
     }
@@ -1495,7 +1500,7 @@ fn run_coordinator(
     hooks: EngineHooks,
 ) {
     let mut events = EventCollector::new(tx_events, &engine_config);
-    let tls_connector = EngineTlsConnector::new();
+    let tls_connector = EngineTlsConnector::new(engine_config.accept_self_signed_tls);
     let mut runtime = CoordinatorRuntime {
         revision: 0,
         config_sink: hooks.config_sink,

@@ -135,6 +135,11 @@ pub struct EngineConfig {
     /// Mirrors persisted `[advanced] raw_log`; runtime toggles arrive through
     /// `Command::UpdateConfig`.
     pub raw_log: bool,
+    /// Whether TLS connections accept self-signed or unknown-issuer certificates.
+    ///
+    /// Mirrors persisted `[privacy] tls_policy = "accept-self-signed"`. Defaults
+    /// to `false` (strict OS trust store verification).
+    pub accept_self_signed_tls: bool,
 }
 
 impl Default for EngineConfig {
@@ -146,6 +151,7 @@ impl Default for EngineConfig {
             ping_timeout: Duration::from_secs(30),
             theme: irc_core::irc_format::ThemeId::ModernDark,
             raw_log: false,
+            accept_self_signed_tls: false,
         }
     }
 }
