@@ -25,6 +25,7 @@ pub const SUPPORTED_CAPS: &[&str] = &[
     "draft/reply",
     "draft/react",
     "typing",
+    "znc.in/self-message",
 ];
 
 /// Current phase of CAP 302 negotiation.

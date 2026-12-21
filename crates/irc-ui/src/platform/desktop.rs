@@ -568,6 +568,43 @@ impl LogSink for StoreLogSink {
             line: record.line.clone(),
         });
     }
+
+    fn load_recent(&self, network: &str, target: &str, limit: usize) -> Vec<String> {
+        if limit == 0 || self.logs_dir.as_os_str().is_empty() {
+            return Vec::new();
+        }
+        let dir = self.logs_dir.join(network).join(target);
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return Vec::new();
+        };
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("log"))
+            .collect();
+        files.sort();
+
+        let mut collected = Vec::new();
+        for path in files.into_iter().rev() {
+            if collected.len() >= limit {
+                break;
+            }
+            let Ok(content) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let mut file_lines: Vec<String> = content
+                .lines()
+                .filter(|line| !line.is_empty())
+                .map(ToOwned::to_owned)
+                .collect();
+            let needed = limit - collected.len();
+            if file_lines.len() > needed {
+                file_lines.drain(..file_lines.len() - needed);
+            }
+            file_lines.append(&mut collected);
+            collected = file_lines;
+        }
+        collected
+    }
 }
 
 /// Export adapter writing UTF-8 channel transcripts atomically under

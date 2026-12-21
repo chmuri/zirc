@@ -571,6 +571,12 @@ pub trait LogSink: Send + Sync {
 
     /// Enqueues a formatted chat log record without blocking.
     fn log(&self, record: &EngineLogRecord);
+
+    /// Returns up to `limit` recent formatted log lines for `network`/`target`,
+    /// ordered oldest-first. Returns an empty vector when unavailable.
+    fn load_recent(&self, _network: &str, _target: &str, _limit: usize) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Channel export persistence hook invoked by `Command::ExportChannel`.
@@ -7416,6 +7422,59 @@ fn handle_history_window(
                 messages = window.messages;
                 has_more_before = window.has_more_before;
             }
+            if messages.is_empty() {
+                let target = slot
+                    .network
+                    .channels
+                    .get(&channel_id)
+                    .map(|ch| ch.name.clone());
+                let network = slot
+                    .config
+                    .profile_id
+                    .clone()
+                    .unwrap_or_else(|| format!("server-{}", slot.id.0));
+                let lines = target
+                    .as_deref()
+                    .and_then(|t| slot.log_sink.as_ref().map(|s| s.load_recent(&network, t, limit)))
+                    .unwrap_or_default();
+                if !lines.is_empty() {
+                    let mapping = slot.network.isupport.casemapping;
+                    for line in lines {
+                        if let Some((ts_ms, sender, kind, text)) = parse_log_line(&line) {
+                            let Ok(spans) = parse_formatted_with_mentions(
+                                &text,
+                                slot.theme,
+                                Some(&slot.current_nick),
+                            ) else {
+                                continue;
+                            };
+                            let sender_key = NickKey::normalize(&sender, mapping);
+                            let prev = prev_meta_from_buffer(slot, channel_id);
+                            let view = build_message_view(
+                                slot,
+                                channel_id,
+                                sender,
+                                sender_key,
+                                spans,
+                                kind,
+                                None,
+                                ts_ms,
+                                None,
+                                prev.as_ref(),
+                            );
+                            slot.scrollbacks
+                                .entry(channel_id)
+                                .or_insert_with(|| ScrollbackBuffer::new(DEFAULT_MAX_MESSAGES))
+                                .push_back(view);
+                        }
+                    }
+                    if let Some(buffer) = slot.scrollbacks.get(&channel_id) {
+                        let window = buffer.latest_window(limit);
+                        messages = window.messages;
+                        has_more_before = window.has_more_before;
+                    }
+                }
+            }
         }
     }
 
@@ -7668,6 +7727,66 @@ fn history_remote_target(slot: &ServerSlot, channel_id: ChannelId) -> Option<(St
         format!("timestamp={}", format_server_time_ms(oldest.timestamp_ms))
     };
     Some((target.to_owned(), selector))
+}
+
+/// Parses a single line written by `LogWriter` (`YYYY-MM-DDTHH:MM:SSZ <nick> text`,
+/// `* nick action`, or `-nick- notice`) back into `(timestamp_ms, sender, kind, text)`.
+fn parse_log_line(line: &str) -> Option<(u64, String, MessageKind, String)> {
+    let (ts_str, rest) = line.split_once(' ')?;
+    let ts_ms = parse_rfc3339_utc_ms(ts_str).unwrap_or(0);
+    if let Some(after_lt) = rest.strip_prefix('<') {
+        let (nick, text) = after_lt.split_once("> ")?;
+        return Some((ts_ms, nick.to_owned(), MessageKind::Chat, text.to_owned()));
+    }
+    if let Some(after_star) = rest.strip_prefix("* ") {
+        let (nick, text) = after_star.split_once(' ')?;
+        return Some((
+            ts_ms,
+            nick.to_owned(),
+            MessageKind::Action,
+            text.to_owned(),
+        ));
+    }
+    if let Some(after_dash) = rest.strip_prefix('-') {
+        let (nick, text) = after_dash.split_once("- ")?;
+        return Some((
+            ts_ms,
+            nick.to_owned(),
+            MessageKind::Notice,
+            text.to_owned(),
+        ));
+    }
+    None
+}
+
+/// Parses a minimal `YYYY-MM-DDTHH:MM:SSZ` timestamp into UTC milliseconds.
+fn parse_rfc3339_utc_ms(s: &str) -> Option<u64> {
+    let b = s.as_bytes();
+    if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let y: i64 = s.get(0..4)?.parse().ok()?;
+    let m: u64 = s.get(5..7)?.parse().ok()?;
+    let d: u64 = s.get(8..10)?.parse().ok()?;
+    let hh: u64 = s.get(11..13)?.parse().ok()?;
+    let mm: u64 = s.get(14..16)?.parse().ok()?;
+    let ss: u64 = s.get(17..19)?.parse().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    // Howard Hinnant's civil-from-days inverse (days since 1970-01-01).
+    let y_adj = if m <= 2 { y - 1 } else { y };
+    let era = y_adj.div_euclid(400);
+    let yoe = y_adj.rem_euclid(400) as u64;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe as i64 - 719_468;
+    if days < 0 {
+        return None;
+    }
+    let secs = (days as u64) * 86_400 + hh * 3_600 + mm * 60 + ss;
+    Some(secs.saturating_mul(1_000))
 }
 
 /// Formats UTC milliseconds as an RFC 3339 / IRCv3 `server-time` timestamp.
