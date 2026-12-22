@@ -1763,3 +1763,20 @@ fn every_i18n_dictionary_key_is_used_or_explicitly_future() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn native_webview_reload_menu_is_suppressed_by_app() {
+    let app = read_asset("js/app.js");
+    assert!(
+        app.contains("installNativeMenuGuard"),
+        "app.js must block the native WebView context menu with its Reload/Back entries"
+    );
+    assert!(
+        app.contains("key === \"F5\"") && app.contains("key.toLowerCase() === \"r\""),
+        "app.js must block browser reload shortcuts while the engine keeps running"
+    );
+    assert!(
+        app.contains("function nativeMenuAllowed"),
+        "editable fields keep their native copy/paste context menu"
+    );
+}

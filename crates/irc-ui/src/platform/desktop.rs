@@ -1166,13 +1166,12 @@ fn request_ui_state_flush(webview: &dioxus_desktop::wry::WebView) {
     let _ = webview.evaluate_script("window.zircFlushUiState && window.zircFlushUiState();");
 }
 
-fn build_startup_batch(
+fn build_snapshot_events(
     config: &AppConfig,
     profiles: &[StartupProfile],
-    loaded: &StartupConfig,
     ui_state: &UiState,
     meta: &SettingsMeta,
-) -> EventBatch {
+) -> Vec<CoreEvent> {
     let mut packs = Vec::new();
     let store_paths = irc_store::StorePaths::resolve();
     if let Ok(loaded_packs) = irc_store::load_emoji_packs(&store_paths) {
@@ -1201,7 +1200,7 @@ fn build_startup_batch(
         }
     }
 
-    let mut events = vec![
+    vec![
         CoreEvent::UiConfigSnapshot {
             theme: config.appearance.theme.clone(),
             language: config.general.language.clone(),
@@ -1216,7 +1215,17 @@ fn build_startup_batch(
             settings: Box::new(to_ui_settings(config, meta)),
         },
         CoreEvent::CustomEmojiPacksSnapshot { packs },
-    ];
+    ]
+}
+
+fn build_startup_batch(
+    config: &AppConfig,
+    profiles: &[StartupProfile],
+    loaded: &StartupConfig,
+    ui_state: &UiState,
+    meta: &SettingsMeta,
+) -> EventBatch {
+    let mut events = build_snapshot_events(config, profiles, ui_state, meta);
 
     for profile in profiles {
         events.push(CoreEvent::ServerStateChanged {
@@ -1272,6 +1281,21 @@ fn build_startup_batch(
     }
 
     EventBatch { events }
+}
+
+/// Rebuilds the frontend bootstrap without resetting live engine state.
+///
+/// Used when the WebView reloads; the engine follows up with `ResyncUi` so the
+/// restored page receives the live server, channel, topic, and member state.
+fn build_reload_batch(
+    config: &AppConfig,
+    profiles: &[StartupProfile],
+    ui_state: &UiState,
+    meta: &SettingsMeta,
+) -> EventBatch {
+    EventBatch {
+        events: build_snapshot_events(config, profiles, ui_state, meta),
+    }
 }
 
 fn evaluate_frame(webview: &dioxus_desktop::wry::WebView, frame: &str) -> Result<(), UiError> {
@@ -1500,6 +1524,9 @@ pub fn run() -> Result<(), UiError> {
     ));
     let sink_for_pump = Arc::clone(&sink);
     let meta_for_pump = settings_meta.clone();
+    let sink_for_resync = Arc::clone(&sink_for_pump);
+    let meta_for_resync = meta_for_pump.clone();
+    let startup_config_for_resync = startup_config.clone();
     let engine_config = EngineConfig {
         theme: theme_id_for(&startup_config.appearance.theme),
         raw_log: startup_config.advanced.raw_log,
@@ -1739,15 +1766,25 @@ pub fn run() -> Result<(), UiError> {
                 }
             }
             Event::UserEvent(UserEvent::Ready) => {
-                if ready {
+                let reloaded = ready;
+                ready = true;
+                let batch = if reloaded {
+                    let config = sink_for_resync
+                        .snapshot()
+                        .unwrap_or_else(|_| startup_config_for_resync.clone());
+                    let profiles = build_startup_profiles(&config);
+                    build_reload_batch(&config, &profiles, &ui_controller.state, &meta_for_resync)
+                } else {
+                    startup_batch.take().unwrap_or_default()
+                };
+                if evaluate_batch(&webview, &batch).is_err() {
+                    *control_flow = ControlFlow::Exit;
                     return;
                 }
-                ready = true;
-                if let Some(batch) = startup_batch.take() {
-                    if evaluate_batch(&webview, &batch).is_err() {
-                        *control_flow = ControlFlow::Exit;
-                        return;
-                    }
+                if reloaded {
+                    // The new page needs the live session state the engine kept
+                    // across the WebView reload.
+                    let _ = tx_cmd.try_send(Command::ResyncUi);
                 }
                 while let Some(frame) = pending_batches.pop_front() {
                     if evaluate_frame(&webview, &frame).is_err() {
@@ -2452,6 +2489,41 @@ mod tests {
             )
         });
         assert!(has_empty_list);
+    }
+
+    #[test]
+    fn reload_snapshot_restores_profiles_without_clearing_live_state() {
+        let mut config = AppConfig::default();
+        let mut server = ServerConfig::with_defaults("libera");
+        server.name = "Libera.Chat".to_owned();
+        server.host = "irc.libera.chat".to_owned();
+        server.nick = "alice".to_owned();
+        config.servers.push(server);
+        let profiles = build_startup_profiles(&config);
+        let batch = build_reload_batch(
+            &config,
+            &profiles,
+            &UiState::default(),
+            &SettingsMeta::default(),
+        );
+
+        let encoded = encode_event_batch_chunked(&batch).join("\n");
+        assert!(encoded.contains("\"type\":\"ui_config_snapshot\""));
+        assert!(encoded.contains("\"profile_id\":\"libera\""));
+        assert!(encoded.contains("\"type\":\"ui_state_snapshot\""));
+        assert!(encoded.contains("\"type\":\"settings_snapshot\""));
+        assert!(
+            !batch
+                .events
+                .iter()
+                .any(|event| matches!(event, CoreEvent::ServerStateChanged { .. }))
+        );
+        assert!(
+            !batch
+                .events
+                .iter()
+                .any(|event| matches!(event, CoreEvent::ChannelListUpdated { .. }))
+        );
     }
 
     fn temp_dir(tag: &str) -> PathBuf {

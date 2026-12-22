@@ -1891,6 +1891,9 @@ fn handle_command(
                 now,
             );
         }
+        Command::ResyncUi => {
+            handle_resync_ui(slots, events, now);
+        }
     }
     false
 }
@@ -4265,6 +4268,64 @@ fn emit_channel_list(slot: &ServerSlot, events: &mut EventCollector, now: Instan
         },
         now,
     );
+}
+
+/// Re-emits the current per-server state for a newly loaded frontend.
+///
+/// The engine keeps running while the WebView reloads, so the new page needs
+/// the live connection state, channels, topics, and member lists that would
+/// otherwise only arrive through incremental events.
+fn handle_resync_ui(slots: &[ServerSlot], events: &mut EventCollector, now: Instant) {
+    for slot in slots {
+        events.push(
+            Event::ServerStateChanged {
+                server_id: slot.id,
+                state: slot.network.connection.clone(),
+            },
+            now,
+        );
+        events.push(
+            Event::ServerNetworkStatus {
+                server_id: slot.id,
+                rtt_ms: slot.last_rtt_ms,
+                tls_enabled: slot.config.tls_mode == TlsMode::Tls,
+            },
+            now,
+        );
+        emit_channel_list(slot, events, now);
+        for channel in slot.network.channels.values() {
+            if let Some(topic) = channel.topic.as_deref() {
+                if let Ok(topic_spans) = parse_formatted(topic, slot.theme) {
+                    events.push(
+                        Event::TopicChanged {
+                            server_id: slot.id,
+                            channel_id: channel.id,
+                            topic_spans,
+                            set_by: channel.topic_set_by.clone(),
+                        },
+                        now,
+                    );
+                }
+            }
+            if !channel.members.is_empty() {
+                let added = channel
+                    .members
+                    .values()
+                    .map(|member| member_view_with(&slot.network.isupport, member))
+                    .collect();
+                events.push(
+                    Event::MembersDelta {
+                        server_id: slot.id,
+                        channel_id: channel.id,
+                        added,
+                        removed: Vec::new(),
+                        updated: Vec::new(),
+                    },
+                    now,
+                );
+            }
+        }
+    }
 }
 
 fn member_view_with(isupport: &irc_core::state::ISupport, member: &ChannelMember) -> MemberView {

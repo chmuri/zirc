@@ -5348,10 +5348,47 @@
     }
   }
 
+  function nativeMenuAllowed(target) {
+    if (!target || typeof target.closest !== "function") return false;
+    return Boolean(
+      target.closest(
+        "input, textarea, select, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']"
+      )
+    );
+  }
+
+  // Keep the WebView from showing its own Back/Forward/Stop/Reload menu.
+  // The app provides its own context menus; the native Reload would reset the
+  // page while the engine keeps running.
+  function installNativeMenuGuard() {
+    document.addEventListener(
+      "contextmenu",
+      function (event) {
+        if (nativeMenuAllowed(event && event.target)) return;
+        if (event && typeof event.preventDefault === "function") event.preventDefault();
+      },
+      true
+    );
+    document.addEventListener(
+      "keydown",
+      function (event) {
+        if (!event) return;
+        const key = typeof event.key === "string" ? event.key : "";
+        const reloadShortcut =
+          key === "F5" || ((event.ctrlKey || event.metaKey) && key.toLowerCase() === "r");
+        if (!reloadShortcut) return;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        if (typeof event.stopPropagation === "function") event.stopPropagation();
+      },
+      true
+    );
+  }
+
   function init() {
     if (state.initialized) return;
     state.initialized = true;
 
+    safeStep("init.nativeMenuGuard", installNativeMenuGuard);
     safeStep("init.bridge", installBridgeEnrichment);
 
     const layoutState = getLayoutState();

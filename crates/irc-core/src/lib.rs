@@ -1661,6 +1661,12 @@ pub enum Command {
         /// Maximum number of most recent matching entries to return (capped at 1000).
         limit: Option<usize>,
     },
+    /// Re-emit the current session state to a freshly loaded frontend.
+    ///
+    /// The desktop host sends this after the WebView reloads so the new page
+    /// receives the current connection states, channel lists, topics, and
+    /// member lists without reconnecting to the servers.
+    ResyncUi,
     /// Clear all local scrollback buffers (settings "Clear history" action).
     ClearHistory,
     /// Request graceful shutdown of all network and logging threads.

@@ -464,6 +464,102 @@ fn engine_server_config_debug_redacts_sasl_password() {
 }
 
 #[test]
+fn engine_resync_ui_replays_live_server_channel_and_member_state() {
+    let server = MockIrcServer::spawn_with(MockConfig {
+        names_on_join: vec!["alice".to_owned(), "bob".to_owned()],
+        ..MockConfig::default()
+    })
+    .expect("spawn mock server");
+    let engine = Engine::spawn(
+        EngineConfig::default(),
+        vec![server_config(9, server.addr().port(), "alice")],
+    )
+    .expect("engine coordinator should spawn");
+    let mut pending = VecDeque::new();
+
+    engine
+        .try_send(Command::ConnectServer {
+            server_id: ServerId(9),
+        })
+        .expect("enqueue ConnectServer");
+    wait_for(&engine, &mut pending, Duration::from_secs(5), |event| {
+        matches!(
+            event,
+            Event::ServerStateChanged {
+                server_id: ServerId(9),
+                state: ConnectionState::Registered { .. },
+            }
+        )
+    })
+    .expect("engine should register");
+
+    engine
+        .try_send(Command::JoinChannel {
+            server_id: ServerId(9),
+            name: "#resync".to_owned(),
+            key: None,
+        })
+        .expect("enqueue JoinChannel");
+    wait_for(&engine, &mut pending, Duration::from_secs(5), |event| {
+        matches!(
+            event,
+            Event::ChannelListUpdated { server_id: ServerId(9), channels }
+                if channels.iter().any(|channel| channel.name == "#resync")
+        )
+    })
+    .expect("join should publish the channel");
+
+    engine
+        .try_send(Command::ResyncUi)
+        .expect("enqueue ResyncUi");
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut replayed = false;
+    while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+        let Ok(batch) = engine.events().recv_timeout(remaining) else {
+            break;
+        };
+        let has_state = batch.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::ServerStateChanged {
+                    server_id: ServerId(9),
+                    state: ConnectionState::Registered { .. },
+                }
+            )
+        });
+        let has_channel = batch.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::ChannelListUpdated { server_id: ServerId(9), channels }
+                    if channels.iter().any(|channel| channel.name == "#resync")
+            )
+        });
+        let has_members = batch.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::MembersDelta {
+                    server_id: ServerId(9),
+                    added,
+                    ..
+                } if added.iter().any(|member| member.nick == "bob")
+            )
+        });
+        if has_state && has_channel && has_members {
+            replayed = true;
+            break;
+        }
+    }
+    assert!(
+        replayed,
+        "ResyncUi should replay connection, channel, and member state in one batch"
+    );
+
+    engine.shutdown();
+    server.shutdown();
+}
+
+#[test]
 fn engine_emits_network_status_with_measured_ping_rtt() {
     let server = MockIrcServer::spawn().expect("spawn mock server");
     let engine_config = EngineConfig {
