@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.10"
+version = "0.3.11"
 # Edition 2024 is supported by rustc >= 1.85 (Debian Sid 1.99.1, Forky 1.99.1, Trixie 1.85.1, Ubuntu 26.04 1.93.1).
 # Revisit to "2021" only if Stage 0 decides to support stock Ubuntu 24.04 apt rustc 1.75.
 edition = "2024"

@@ -1849,7 +1849,7 @@ dependencies = [
 
 [[package]]
 name = "irc-client"
-version = "0.2.0"
+version = "0.3.11"
 dependencies = [
  "irc-core",
  "irc-proto",
@@ -1862,7 +1862,7 @@ dependencies = [
 
 [[package]]
 name = "irc-core"
-version = "0.2.0"
+version = "0.3.11"
 dependencies = [
  "irc-format",
  "irc-proto",
@@ -1870,26 +1870,26 @@ dependencies = [
 
 [[package]]
 name = "irc-format"
-version = "0.2.0"
+version = "0.3.11"
 
 [[package]]
 name = "irc-proto"
-version = "0.2.0"
+version = "0.3.11"
 
 [[package]]
 name = "irc-store"
-version = "0.2.0"
+version = "0.3.11"
 
 [[package]]
 name = "irc-testkit"
-version = "0.2.0"
+version = "0.3.11"
 dependencies = [
  "irc-proto",
 ]
 
 [[package]]
 name = "irc-ui"
-version = "0.2.0"
+version = "0.3.11"
 dependencies = [
  "dioxus-desktop",
  "irc-client",
