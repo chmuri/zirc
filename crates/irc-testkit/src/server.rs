@@ -48,6 +48,8 @@ pub struct MockConfig {
     /// Optional raw IRC lines sent right after a successful `JOIN`.
     /// Empty by default so existing clients see the legacy behavior.
     pub post_join_lines: Vec<String>,
+    /// Raw IRC lines sent in response to `PRIVMSG *playback`.
+    pub playback_lines: Vec<String>,
     /// Echo client `PRIVMSG` lines back with a `msgid` tag (simulates `echo-message`).
     /// Disabled by default so existing clients see the legacy behavior.
     pub echo_privmsg: bool,
@@ -70,6 +72,7 @@ impl Default for MockConfig {
             scenario: FaultScenario::None,
             names_on_join: Vec::new(),
             post_join_lines: Vec::new(),
+            playback_lines: Vec::new(),
             echo_privmsg: false,
             fail_privmsg_with_numeric: None,
             fail_privmsg_with_fail: false,
@@ -466,7 +469,11 @@ fn handle_command(
                 let target = parts.next().unwrap_or("");
                 let text = parts.next().unwrap_or("").strip_prefix(':').unwrap_or("");
                 let nick = state.current_nick().to_owned();
-                if let Some(code) = config.fail_privmsg_with_numeric {
+                if target.eq_ignore_ascii_case("*playback") {
+                    for playback_line in &config.playback_lines {
+                        write_line(stream, playback_line)?;
+                    }
+                } else if let Some(code) = config.fail_privmsg_with_numeric {
                     write_line(
                         stream,
                         &format!(":{srv} {code} {nick} {target} :Cannot send to target"),

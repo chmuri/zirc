@@ -7,14 +7,32 @@
 #![allow(clippy::expect_used)]
 
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use irc_client::transport::TlsMode;
-use irc_client::{Engine, EngineConfig, EngineServerConfig};
+use irc_client::{Engine, EngineConfig, EngineHooks, EngineServerConfig, PlaybackCursorSink};
 use irc_core::{ChannelId, Command, ConnectionState, Event, MsgId, ServerId};
 use irc_testkit::{FaultScenario, MockConfig, MockIrcServer};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
+
+#[derive(Default)]
+struct MemoryPlaybackCursor {
+    timestamp_ms: Mutex<Option<u64>>,
+}
+
+impl PlaybackCursorSink for MemoryPlaybackCursor {
+    fn load_timestamp_ms(&self, _network: &str) -> Option<u64> {
+        self.timestamp_ms.lock().ok().and_then(|cursor| *cursor)
+    }
+
+    fn store_timestamp_ms(&self, _network: &str, timestamp_ms: u64) {
+        if let Ok(mut cursor) = self.timestamp_ms.lock() {
+            *cursor = Some(cursor.map_or(timestamp_ms, |value| value.max(timestamp_ms)));
+        }
+    }
+}
 
 fn server_config(id: u32, port: u16, nick: &str) -> EngineServerConfig {
     EngineServerConfig::new(
@@ -173,7 +191,7 @@ fn burst_10k_batched_chathistory_emits_history_window() {
 #[test]
 fn request_history_window_clamps_limit_and_returns_read_marker() {
     let server = MockIrcServer::spawn_with(MockConfig {
-        caps: channel_history_caps(),
+        caps: "multi-prefix message-tags server-time echo-message batch".to_owned(),
         scenario: FaultScenario::BurstOnJoin {
             count: 120,
             batched: false,
@@ -229,7 +247,16 @@ fn request_history_window_clamps_limit_and_returns_read_marker() {
         })
         .expect("enqueue latest window");
     let latest = wait_for(&engine, &mut pending, TIMEOUT, |event| {
-        matches!(event, Event::HistoryWindowLoaded { channel_id: id, .. } if *id == channel_id)
+        matches!(
+            event,
+            Event::HistoryWindowLoaded {
+                channel_id: id,
+                messages: window,
+                ..
+            } if *id == channel_id
+                && window.len() == 100
+                && window.last().map(|message| message.id) == Some(messages[119].id)
+        )
     })
     .expect("latest history window should arrive");
     match latest {
@@ -254,7 +281,16 @@ fn request_history_window_clamps_limit_and_returns_read_marker() {
         })
         .expect("enqueue anchored window");
     let anchored = wait_for(&engine, &mut pending, TIMEOUT, |event| {
-        matches!(event, Event::HistoryWindowLoaded { channel_id: id, .. } if *id == channel_id)
+        matches!(
+            event,
+            Event::HistoryWindowLoaded {
+                channel_id: id,
+                messages: window,
+                ..
+            } if *id == channel_id
+                && window.len() == 10
+                && window.iter().any(|message| message.id == messages[60].id)
+        )
     })
     .expect("anchored history window should arrive");
     match anchored {
@@ -588,6 +624,165 @@ fn post_join_chathistory_batch_prepends_and_deduplicates_without_unread() {
         }
         other => panic!("unexpected event: {other:?}"),
     }
+
+    engine.shutdown();
+    server.shutdown();
+}
+
+#[test]
+fn znc_playback_is_requested_after_registration_when_capability_is_enabled() {
+    let server = MockIrcServer::spawn_with(MockConfig {
+        caps: format!("{} znc.in/playback", channel_history_caps()),
+        ..MockConfig::default()
+    })
+    .expect("spawn mock server");
+    let engine = Engine::spawn(
+        EngineConfig::default(),
+        vec![server_config(27, server.addr().port(), "alice")],
+    )
+    .expect("spawn engine");
+    let mut pending = VecDeque::new();
+    wait_registered_nick(&engine, ServerId(27), "alice", &mut pending);
+
+    assert!(
+        wait_for_condition(TIMEOUT, || {
+            server
+                .recorded_commands()
+                .iter()
+                .any(|line| line.starts_with("PRIVMSG *playback :PLAY * "))
+        }),
+        "Zirc should explicitly request ZNC buffer playback after registration"
+    );
+
+    engine.shutdown();
+    server.shutdown();
+}
+
+#[test]
+fn znc_playback_resumes_from_the_durable_cursor_with_a_one_millisecond_overlap() {
+    let server = MockIrcServer::spawn_with(MockConfig {
+        caps: format!("{} znc.in/playback", channel_history_caps()),
+        ..MockConfig::default()
+    })
+    .expect("spawn mock server");
+    let cursor = Arc::new(MemoryPlaybackCursor {
+        timestamp_ms: Mutex::new(Some(1_766_313_600_123)),
+    });
+    let hooks = EngineHooks::default().with_playback_cursor_sink(cursor);
+    let engine = Engine::spawn_with_hooks(
+        EngineConfig::default(),
+        vec![server_config(29, server.addr().port(), "alice")],
+        hooks,
+    )
+    .expect("spawn engine");
+    let mut pending = VecDeque::new();
+    wait_registered_nick(&engine, ServerId(29), "alice", &mut pending);
+
+    assert!(wait_for_condition(TIMEOUT, || {
+        server
+            .recorded_commands()
+            .iter()
+            .any(|line| line == "PRIVMSG *playback :PLAY * 1766313600.122")
+    }));
+
+    engine.shutdown();
+    server.shutdown();
+}
+
+#[test]
+fn znc_playback_is_not_requested_without_the_capability() {
+    let server = MockIrcServer::spawn_with(MockConfig {
+        caps: channel_history_caps(),
+        ..MockConfig::default()
+    })
+    .expect("spawn mock server");
+    let engine = Engine::spawn(
+        EngineConfig::default(),
+        vec![server_config(30, server.addr().port(), "alice")],
+    )
+    .expect("spawn engine");
+    let mut pending = VecDeque::new();
+    wait_registered_nick(&engine, ServerId(30), "alice", &mut pending);
+    std::thread::sleep(Duration::from_millis(100));
+
+    assert!(
+        !server
+            .recorded_commands()
+            .iter()
+            .any(|line| line.starts_with("PRIVMSG *playback :PLAY * "))
+    );
+
+    engine.shutdown();
+    server.shutdown();
+}
+
+#[test]
+fn znc_playback_restores_private_messages_and_persists_its_cursor() {
+    let playback_message =
+        "@batch=pb;time=2026-12-21T10:00:00.123Z :bob!b@mock PRIVMSG alice :missed private message";
+    let server = MockIrcServer::spawn_with(MockConfig {
+        caps: format!("{} znc.in/playback", channel_history_caps()),
+        playback_lines: vec![
+            "BATCH +pb znc.in/playback alice".to_owned(),
+            playback_message.to_owned(),
+            playback_message.to_owned(),
+            "BATCH -pb".to_owned(),
+        ],
+        ..MockConfig::default()
+    })
+    .expect("spawn mock server");
+    let cursor = Arc::new(MemoryPlaybackCursor::default());
+    let hooks = EngineHooks::default().with_playback_cursor_sink(cursor.clone());
+    let engine = Engine::spawn_with_hooks(
+        EngineConfig::default(),
+        vec![server_config(28, server.addr().port(), "alice")],
+        hooks,
+    )
+    .expect("spawn engine");
+    let mut pending = VecDeque::new();
+    engine
+        .try_send(Command::ConnectServer {
+            server_id: ServerId(28),
+        })
+        .expect("enqueue ConnectServer");
+
+    let mut registered = false;
+    let mut restored = None;
+    let deadline = Instant::now() + TIMEOUT;
+    while !registered || restored.is_none() {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .expect("timed out waiting for ZNC playback and registration");
+        match next_event(&engine, &mut pending, remaining) {
+            Some(Event::ServerStateChanged {
+                server_id: ServerId(28),
+                state: ConnectionState::Registered { .. },
+            }) => registered = true,
+            Some(Event::HistoryWindowLoaded {
+                channel_id,
+                messages,
+                ..
+            }) if messages
+                .iter()
+                .any(|message| flat_text(message) == "missed private message") =>
+            {
+                assert_eq!(channel_id, ChannelId(1));
+                assert_eq!(messages.len(), 1, "overlapping playback must deduplicate");
+                assert_eq!(messages[0].sender, "bob");
+                assert_eq!(flat_text(&messages[0]), "missed private message");
+                restored = Some(());
+            }
+            Some(_) => {}
+            None => panic!("engine event channel closed before ZNC playback completed"),
+        }
+    }
+    assert!(cursor.load_timestamp_ms("server-28").is_some());
+    assert!(
+        server
+            .recorded_commands()
+            .iter()
+            .any(|line| line.starts_with("PRIVMSG *playback :PLAY * 0.000"))
+    );
 
     engine.shutdown();
     server.shutdown();

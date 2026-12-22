@@ -16,6 +16,7 @@ pub const SUPPORTED_CAPS: &[&str] = &[
     "labeled-response",
     "batch",
     "chathistory",
+    "draft/chathistory",
     "account-tag",
     "account-notify",
     "away-notify",
@@ -26,6 +27,7 @@ pub const SUPPORTED_CAPS: &[&str] = &[
     "draft/react",
     "typing",
     "znc.in/self-message",
+    "znc.in/playback",
 ];
 
 /// Current phase of CAP 302 negotiation.

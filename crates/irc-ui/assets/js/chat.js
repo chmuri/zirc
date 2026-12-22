@@ -120,6 +120,74 @@
     return "";
   }
 
+  function parsePingTimeoutSeconds(reason) {
+    if (typeof reason !== "string" || reason.length > 128) return null;
+    const match = /^ping timeout:\s*(\d+)\s*seconds?$/i.exec(reason.trim());
+    if (!match) return null;
+    const seconds = Number(match[1]);
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+  }
+
+  function createQuitEventContent(msg) {
+    const content = document.createElement("div");
+    content.className = "zirc-system-event-content";
+
+    const main = document.createElement("div");
+    main.className = "zirc-system-event-main";
+
+    const nick = document.createElement("span");
+    nick.className = "zirc-system-event-nick";
+    nick.setAttribute("dir", "auto");
+    nick.textContent = String(msg && msg.author ? msg.author : "");
+    main.appendChild(nick);
+
+    const separator = document.createElement("span");
+    separator.className = "zirc-system-event-separator";
+    separator.setAttribute("aria-hidden", "true");
+    separator.textContent = "—";
+    main.appendChild(separator);
+
+    const description = document.createElement("span");
+    description.className = "zirc-system-event-description";
+    description.textContent = t("chat.system.quit");
+    main.appendChild(description);
+
+    const reason = systemEventDetail(msg).trim();
+    const timeoutSeconds = parsePingTimeoutSeconds(reason);
+    if (timeoutSeconds !== null) {
+      content.classList.add("is-timeout");
+      const context = document.createElement("span");
+      context.className = "zirc-system-event-context";
+      context.textContent = t("chat.system.ping_timeout", {
+        seconds: String(timeoutSeconds),
+      });
+      main.appendChild(context);
+    }
+    content.appendChild(main);
+
+    if (reason) {
+      const details = document.createElement("details");
+      details.className = "zirc-system-event-details";
+      const summary = document.createElement("summary");
+      summary.textContent = t("chat.system.details");
+      details.appendChild(summary);
+
+      const reasonRow = document.createElement("p");
+      reasonRow.className = "zirc-system-event-reason";
+      const reasonLabel = document.createElement("span");
+      reasonLabel.textContent = t("chat.system.server_reason") + ": ";
+      const reasonNode = document.createElement("code");
+      reasonNode.setAttribute("dir", "auto");
+      reasonNode.textContent = reason;
+      reasonRow.appendChild(reasonLabel);
+      reasonRow.appendChild(reasonNode);
+      details.appendChild(reasonRow);
+      content.appendChild(details);
+    }
+
+    return content;
+  }
+
   function isNetsplitQuit(msg) {
     const detail = systemEventDetail(msg).toLowerCase();
     const text =
@@ -1239,6 +1307,9 @@
         article.className = isKick
           ? "zirc-message zirc-message-system zirc-message-kick"
           : "zirc-message zirc-message-system";
+        if (systemEvent === "quit" && !isKick) {
+          article.classList.add("zirc-message-quit");
+        }
       } else {
         article.className = grouped
           ? "zirc-message is-grouped"
@@ -1357,31 +1428,39 @@
         body.appendChild(header);
       }
 
-      const content = document.createElement("div");
-      content.className = isAction
-        ? "zirc-message-text zirc-message-action"
-        : "zirc-message-text";
-      content.setAttribute("dir", "auto");
-      const emojiCount = countEmojiSegments(messageOriginalText(msg));
-      const emojiOptions = window.zircEmoji && typeof window.zircEmoji.getOptions === "function"
-        ? window.zircEmoji.getOptions()
-        : { jumbo: true };
-      if (emojiOptions.jumbo !== false && emojiCount >= 1 && emojiCount <= 3) {
-        content.classList.add("is-jumbo");
-      }
-      if (Array.isArray(msg.spans)) {
-        renderTextSpans(content, msg.spans);
-      } else if (typeof msg.text === "string") {
-        content.appendChild(document.createTextNode(msg.text));
-      }
-      if (isSystem && systemEvent) {
+      if (isSystem && systemEvent === "quit") {
         const line = document.createElement("div");
         line.className = "zirc-system-line";
         line.appendChild(createSystemEventIcon(systemEvent));
-        line.appendChild(content);
+        line.appendChild(createQuitEventContent(msg));
         body.appendChild(line);
       } else {
-        body.appendChild(content);
+        const content = document.createElement("div");
+        content.className = isAction
+          ? "zirc-message-text zirc-message-action"
+          : "zirc-message-text";
+        content.setAttribute("dir", "auto");
+        const emojiCount = countEmojiSegments(messageOriginalText(msg));
+        const emojiOptions = window.zircEmoji && typeof window.zircEmoji.getOptions === "function"
+          ? window.zircEmoji.getOptions()
+          : { jumbo: true };
+        if (emojiOptions.jumbo !== false && emojiCount >= 1 && emojiCount <= 3) {
+          content.classList.add("is-jumbo");
+        }
+        if (Array.isArray(msg.spans)) {
+          renderTextSpans(content, msg.spans);
+        } else if (typeof msg.text === "string") {
+          content.appendChild(document.createTextNode(msg.text));
+        }
+        if (isSystem && systemEvent) {
+          const line = document.createElement("div");
+          line.className = "zirc-system-line";
+          line.appendChild(createSystemEventIcon(systemEvent));
+          line.appendChild(content);
+          body.appendChild(line);
+        } else {
+          body.appendChild(content);
+        }
       }
 
       if (deliveryState) {

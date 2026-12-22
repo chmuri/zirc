@@ -18,6 +18,7 @@ pub mod watchdog;
 
 pub use engine::{
     ConfigSink, Engine, EngineHooks, EngineLogRecord, EngineServerConfig, ExportSink, LogSink,
+    PlaybackCursorSink,
 };
 
 use std::fmt;

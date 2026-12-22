@@ -4590,13 +4590,43 @@
       }
       if (detail.type === "select_server") {
         const serverId = asId(payload.server_id);
+        const serverChanged = Boolean(serverId && serverId !== state.activeServerId);
         if (serverId) {
           state.activeServerId = serverId;
           state.pendingLastChannel = null;
         }
         clearThreadView();
-        const active = activeIds();
-        syncComposerConversation(active.serverId, active.channelId);
+        const server = state.activeServerId ? findServer(state.activeServerId) : null;
+        const currentChannelBelongs = Boolean(
+          server && state.activeChannelId && findChannel(server, state.activeChannelId)
+        );
+        if (serverChanged || !currentChannelBelongs) {
+          const nextChannel =
+            server && Array.isArray(server.channels) && server.channels.length > 0
+              ? server.channels[0]
+              : null;
+          const nextChannelId = nextChannel ? asId(nextChannel.id) : null;
+          state.activeChannelId = nextChannelId;
+          state.themeRefreshKey = null;
+          state.pendingJump = null;
+          const layout = layoutApi();
+          if (layout && typeof layout.setServers === "function") {
+            layout.setServers(state.servers, state.activeServerId, state.activeChannelId);
+          }
+          if (state.chatView && typeof state.chatView.replaceMessages === "function") {
+            state.chatView.replaceMessages([]);
+          }
+          syncComposerConversation(state.activeServerId, nextChannelId);
+          refreshActiveMembers();
+          if (nextChannelId) {
+            if (windowIsActive()) clearChannelUnread(state.activeServerId, nextChannelId);
+            maybeMarkActiveChannelRead();
+            requestHistoryForConversation(state.activeServerId, nextChannelId, "replace");
+          }
+        } else {
+          const active = activeIds();
+          syncComposerConversation(active.serverId, active.channelId);
+        }
         renderChatHeader();
         scheduleEmptyStateUpdate();
         scheduleUiStateSync();

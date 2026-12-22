@@ -46,7 +46,7 @@ use irc_proto::{
 use crate::batcher::{DEFAULT_BATCH_MAX_EVENTS, DEFAULT_BATCH_WINDOW};
 use crate::cap::{CapAction, CapNegotiator};
 use crate::rate_limit::{
-    DEFAULT_REFILL_INTERVAL, MAX_QUEUE_CAPACITY, QueueFull, RateLimiter, classify_command,
+    DEFAULT_REFILL_INTERVAL, MAX_QUEUE_CAPACITY, Priority, QueueFull, RateLimiter, classify_command,
 };
 use crate::reconnect::ReconnectBackoff;
 use crate::sasl::{SaslAction, SaslClient, SaslCredentials, SaslMechanism};
@@ -579,6 +579,18 @@ pub trait LogSink: Send + Sync {
     }
 }
 
+/// Persistence hook for the per-network server-time cursor used by ZNC playback.
+///
+/// Implementations must keep `store_timestamp_ms` non-blocking; dropping an
+/// update is safe because the engine replays from the last durable cursor.
+pub trait PlaybackCursorSink: Send + Sync {
+    /// Loads the most recent durable cursor, if one exists.
+    fn load_timestamp_ms(&self, network: &str) -> Option<u64>;
+
+    /// Enqueues a monotonic cursor update without blocking the engine thread.
+    fn store_timestamp_ms(&self, network: &str, timestamp_ms: u64);
+}
+
 /// Channel export persistence hook invoked by `Command::ExportChannel`.
 ///
 /// `irc-client` does not touch the filesystem; the UI adapter formats and
@@ -605,6 +617,8 @@ pub struct EngineHooks {
     pub config_sink: Option<Arc<dyn ConfigSink>>,
     /// Optional chat log sink.
     pub log_sink: Option<Arc<dyn LogSink>>,
+    /// Optional durable cursor sink for ZNC playback.
+    pub playback_cursor_sink: Option<Arc<dyn PlaybackCursorSink>>,
     /// Optional channel export sink.
     pub export_sink: Option<Arc<dyn ExportSink>>,
 }
@@ -637,6 +651,13 @@ impl EngineHooks {
     #[must_use]
     pub fn with_log_sink(mut self, sink: Arc<dyn LogSink>) -> Self {
         self.log_sink = Some(sink);
+        self
+    }
+
+    /// Attaches a durable cursor sink for ZNC playback.
+    #[must_use]
+    pub fn with_playback_cursor_sink(mut self, sink: Arc<dyn PlaybackCursorSink>) -> Self {
+        self.playback_cursor_sink = Some(sink);
         self
     }
 
@@ -697,9 +718,17 @@ impl Engine {
         let (tx_events, rx_events) = mpsc::sync_channel::<EventBatch>(EVENT_QUEUE_CAPACITY.max(1));
 
         let log_sink = hooks.log_sink.clone();
+        let playback_cursor_sink = hooks.playback_cursor_sink.clone();
         let slots = servers
             .into_iter()
-            .map(|server_cfg| ServerSlot::new(server_cfg, &config, log_sink.clone()))
+            .map(|server_cfg| {
+                ServerSlot::new(
+                    server_cfg,
+                    &config,
+                    log_sink.clone(),
+                    playback_cursor_sink.clone(),
+                )
+            })
             .collect();
 
         let handle = thread::Builder::new()
@@ -983,6 +1012,12 @@ struct ServerSlot {
     deferred_registered: Option<(ConnectionState, Instant)>,
     /// Optional non-blocking chat logging hook shared across all servers.
     log_sink: Option<Arc<dyn LogSink>>,
+    /// Optional non-blocking durable cursor storage shared across all servers.
+    playback_cursor_sink: Option<Arc<dyn PlaybackCursorSink>>,
+    /// Latest server-time timestamp seen for the ZNC playback cursor.
+    playback_cursor_ms: u64,
+    /// Whether playback was successfully queued for the current connection.
+    playback_requested: bool,
     hydrated_logs: HashSet<ChannelId>,
     /// Last time a `/list` request was sent, used to throttle repeated requests.
     last_list_at: Option<Instant>,
@@ -998,13 +1033,26 @@ impl ServerSlot {
         config: EngineServerConfig,
         engine_config: &EngineConfig,
         log_sink: Option<Arc<dyn LogSink>>,
+        playback_cursor_sink: Option<Arc<dyn PlaybackCursorSink>>,
     ) -> Self {
         let id = config.server_id;
         let current_nick = config.nick.clone();
+        let network_label = config
+            .profile_id
+            .clone()
+            .filter(|profile_id| !profile_id.trim().is_empty())
+            .unwrap_or_else(|| format!("server-{}", id.0));
+        let playback_cursor_ms = playback_cursor_sink
+            .as_ref()
+            .and_then(|sink| sink.load_timestamp_ms(&network_label))
+            .unwrap_or(0);
         Self {
             id,
             config,
             log_sink,
+            playback_cursor_sink,
+            playback_cursor_ms,
+            playback_requested: false,
             hydrated_logs: HashSet::new(),
             runtime: RuntimeOptions::default(),
             network: NetworkState::new(id),
@@ -1314,6 +1362,7 @@ struct CoordinatorRuntime {
     revision: u64,
     config_sink: Option<Arc<dyn ConfigSink>>,
     log_sink: Option<Arc<dyn LogSink>>,
+    playback_cursor_sink: Option<Arc<dyn PlaybackCursorSink>>,
     export_sink: Option<Arc<dyn ExportSink>>,
     /// Whether raw protocol lines are teed into the bounded ring buffer.
     raw_log_enabled: bool,
@@ -1513,6 +1562,7 @@ fn run_coordinator(
         revision: 0,
         config_sink: hooks.config_sink,
         log_sink: hooks.log_sink,
+        playback_cursor_sink: hooks.playback_cursor_sink,
         export_sink: hooks.export_sink,
         raw_log_enabled: engine_config.raw_log,
         raw_log: VecDeque::new(),
@@ -1951,7 +2001,12 @@ fn handle_save_server(
                     return None;
                 }
             };
-            let slot = ServerSlot::new(updated.clone(), engine_config, runtime.log_sink.clone());
+            let slot = ServerSlot::new(
+                updated.clone(),
+                engine_config,
+                runtime.log_sink.clone(),
+                runtime.playback_cursor_sink.clone(),
+            );
             slots.push(slot);
             (slots.len() - 1, true, updated)
         }
@@ -2641,6 +2696,7 @@ fn begin_connect(
             };
             slot.session = Some(SessionIo::spawn(reader, writer, session_config));
             slot.cap = CapNegotiator::default();
+            slot.playback_requested = false;
             slot.watchdog = Some(PingWatchdog::new(
                 engine_config.ping_idle_interval,
                 engine_config.ping_timeout,
@@ -4395,6 +4451,16 @@ fn resolve_buffer_for_target(
     (id, !existed)
 }
 
+fn advance_playback_cursor(slot: &mut ServerSlot, timestamp_ms: u64) {
+    if timestamp_ms <= slot.playback_cursor_ms {
+        return;
+    }
+    slot.playback_cursor_ms = timestamp_ms;
+    if let Some(sink) = &slot.playback_cursor_sink {
+        sink.store_timestamp_ms(&slot.network_label(), timestamp_ms);
+    }
+}
+
 fn handle_chat_message(
     slot: &mut ServerSlot,
     events: &mut EventCollector,
@@ -4487,9 +4553,11 @@ fn handle_chat_message(
         }
     }
 
-    let timestamp_ms = tag_value(&message.tags, "time")
-        .and_then(parse_server_time_ms)
-        .unwrap_or_else(now_unix_ms);
+    let server_time_ms = tag_value(&message.tags, "time").and_then(parse_server_time_ms);
+    let timestamp_ms = server_time_ms.unwrap_or_else(now_unix_ms);
+    if let Some(server_time_ms) = server_time_ms {
+        advance_playback_cursor(slot, server_time_ms);
+    }
     let server_msgid = tag_value(&message.tags, "msgid")
         .map(sanitize_remote_plain)
         .filter(|value| !value.is_empty());
@@ -4501,7 +4569,7 @@ fn handle_chat_message(
             .active_batches
             .get(batch_ref)
             .map(String::as_str)
-            == Some("chathistory")
+            .is_some_and(|batch_type| matches!(batch_type, "chathistory" | "znc.in/playback"))
         {
             slot.history_batches
                 .entry(batch_ref.to_owned())
@@ -4723,7 +4791,10 @@ fn handle_batch(
         slot.network.start_batch(reference.to_owned(), batch_type);
     } else if let Some(reference) = reference_arg.strip_prefix('-') {
         let ended = slot.network.end_batch(reference);
-        if ended.as_deref() == Some("chathistory") {
+        if ended
+            .as_deref()
+            .is_some_and(|batch_type| matches!(batch_type, "chathistory" | "znc.in/playback"))
+        {
             flush_history_batch(slot, events, reference, now);
         } else {
             slot.history_batches.remove(reference);
@@ -4749,6 +4820,22 @@ fn flush_history_batch(
         let mut views = Vec::with_capacity(raw_count);
         let mut prev: Option<PrevMeta> = None;
         let mut seen_msgids: HashSet<String> = HashSet::new();
+        let mut seen_messages: HashSet<(u64, String, String)> = slot
+            .scrollbacks
+            .get(&channel_id)
+            .map(|buffer| {
+                buffer
+                    .iter()
+                    .map(|message| {
+                        (
+                            message.timestamp_ms,
+                            message.sender_key.as_str().to_owned(),
+                            plain_text(&message.spans),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         for item in items {
             if let Some(ref sid) = item.server_msgid {
                 if !seen_msgids.insert(sid.clone()) {
@@ -4780,6 +4867,14 @@ fn flush_history_batch(
                     continue;
                 }
             };
+            let fingerprint = (
+                item.timestamp_ms,
+                item.sender_key.as_str().to_owned(),
+                plain_text(&spans),
+            );
+            if !seen_messages.insert(fingerprint) {
+                continue;
+            }
             let view = build_message_view(
                 slot,
                 channel_id,
@@ -7405,6 +7500,7 @@ fn handle_history_window(
     let mut messages = Vec::new();
     let mut has_more_before = false;
     let mut anchor_found = false;
+    let mut just_hydrated = false;
     match anchor {
         Some(anchor_id) => {
             if let Some(buffer) = slot.scrollbacks.get(&channel_id) {
@@ -7424,7 +7520,8 @@ fn handle_history_window(
                 messages = window.messages;
                 has_more_before = window.has_more_before;
             }
-            if slot.hydrated_logs.insert(channel_id) {
+            just_hydrated = slot.hydrated_logs.insert(channel_id);
+            if just_hydrated {
                 let target = slot
                     .network
                     .channels
@@ -7437,7 +7534,11 @@ fn handle_history_window(
                     .unwrap_or_else(|| format!("server-{}", slot.id.0));
                 let lines = target
                     .as_deref()
-                    .and_then(|t| slot.log_sink.as_ref().map(|s| s.load_recent(&network, t, limit)))
+                    .and_then(|t| {
+                        slot.log_sink
+                            .as_ref()
+                            .map(|s| s.load_recent(&network, t, DEFAULT_MAX_MESSAGES))
+                    })
                     .unwrap_or_default();
                 if !lines.is_empty() {
                     let mapping = slot.network.isupport.casemapping;
@@ -7446,14 +7547,18 @@ fn handle_history_window(
                         .get(&channel_id)
                         .map(|buf| buf.latest_window(DEFAULT_MAX_MESSAGES).messages)
                         .unwrap_or_default();
-                    let live_keys: HashSet<(u64, String)> = live_existing
+                    let live_keys: HashSet<(u64, String, String)> = live_existing
                         .iter()
-                        .map(|m| (m.timestamp_ms, m.sender.clone()))
+                        .map(|m| {
+                            let plain: String = m.spans.iter().map(|s| s.text.as_str()).collect();
+                            (m.timestamp_ms, m.sender.clone(), plain)
+                        })
                         .collect();
                     let mut hydrated_buf = ScrollbackBuffer::new(DEFAULT_MAX_MESSAGES);
                     for line in lines {
                         if let Some((ts_ms, sender, kind, text)) = parse_log_line(&line) {
-                            if !live_keys.is_empty() && live_keys.contains(&(ts_ms, sender.clone()))
+                            if !live_keys.is_empty()
+                                && live_keys.contains(&(ts_ms, sender.clone(), text.clone()))
                             {
                                 continue;
                             }
@@ -7466,16 +7571,8 @@ fn handle_history_window(
                             };
                             let sender_key = NickKey::normalize(&sender, mapping);
                             let view = build_message_view(
-                                slot,
-                                channel_id,
-                                sender,
-                                sender_key,
-                                spans,
-                                kind,
-                                None,
-                                ts_ms,
-                                None,
-                                None,
+                                slot, channel_id, sender, sender_key, spans, kind, None, ts_ms,
+                                None, None,
                             );
                             hydrated_buf.push_back(view);
                         }
@@ -7496,13 +7593,32 @@ fn handle_history_window(
     // oldest local message was already reached), ask the server for older
     // history if `chathistory` is negotiated.
     let needs_remote = anchor.is_some() && (!anchor_found || !has_more_before);
-    if needs_remote && slot.cap.is_enabled("chathistory") {
+    let chathistory_enabled =
+        slot.cap.is_enabled("chathistory") || slot.cap.is_enabled("draft/chathistory");
+    if needs_remote && chathistory_enabled {
         if let Some((target, selector)) = history_remote_target(slot, channel_id) {
             let line = format!("CHATHISTORY BEFORE {target} {selector} {limit}");
             if try_enqueue_line(slot, events, &line, now) {
                 slot.pending_history
                     .insert(channel_id, PendingHistoryRequest { limit });
                 return;
+            }
+        }
+    } else if anchor.is_none() && just_hydrated && chathistory_enabled {
+        if let Some(target) = slot
+            .network
+            .channels
+            .get(&channel_id)
+            .map(|ch| ch.name.trim().to_owned())
+            .filter(|t| !t.is_empty() && validate_wire_token(t).is_ok())
+        {
+            let line = format!("CHATHISTORY LATEST {target} * {limit}");
+            if try_enqueue_line(slot, events, &line, now) {
+                slot.pending_history
+                    .insert(channel_id, PendingHistoryRequest { limit });
+                if messages.is_empty() {
+                    return;
+                }
             }
         }
     }
@@ -7754,21 +7870,11 @@ fn parse_log_line(line: &str) -> Option<(u64, String, MessageKind, String)> {
     }
     if let Some(after_star) = rest.strip_prefix("* ") {
         let (nick, text) = after_star.split_once(' ')?;
-        return Some((
-            ts_ms,
-            nick.to_owned(),
-            MessageKind::Action,
-            text.to_owned(),
-        ));
+        return Some((ts_ms, nick.to_owned(), MessageKind::Action, text.to_owned()));
     }
     if let Some(after_dash) = rest.strip_prefix('-') {
         let (nick, text) = after_dash.split_once("- ")?;
-        return Some((
-            ts_ms,
-            nick.to_owned(),
-            MessageKind::Notice,
-            text.to_owned(),
-        ));
+        return Some((ts_ms, nick.to_owned(), MessageKind::Notice, text.to_owned()));
     }
     None
 }
@@ -7776,7 +7882,13 @@ fn parse_log_line(line: &str) -> Option<(u64, String, MessageKind, String)> {
 /// Parses a minimal `YYYY-MM-DDTHH:MM:SSZ` timestamp into UTC milliseconds.
 fn parse_rfc3339_utc_ms(s: &str) -> Option<u64> {
     let b = s.as_bytes();
-    if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+    if b.len() < 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || b[10] != b'T'
+        || b[13] != b':'
+        || b[16] != b':'
+    {
         return None;
     }
     let y: i64 = s.get(0..4)?.parse().ok()?;
@@ -8080,11 +8192,29 @@ fn sanitize_line_fragment(input: &str) -> String {
         .collect()
 }
 
+fn request_znc_playback(slot: &mut ServerSlot, events: &mut EventCollector, now: Instant) {
+    if slot.playback_requested || !slot.cap.is_enabled("znc.in/playback") {
+        return;
+    }
+
+    // ZNC's playback selector is exclusive, so overlap by one millisecond to
+    // include messages sharing the latest server-time timestamp.
+    let from_ms = slot.playback_cursor_ms.saturating_sub(1);
+    let from_seconds = from_ms / 1_000;
+    let from_millis = from_ms % 1_000;
+    let line = format!("PRIVMSG *playback :PLAY * {from_seconds}.{from_millis:03}");
+    match slot.limiter.enqueue(Priority::Interactive, line) {
+        Ok(()) => slot.playback_requested = true,
+        Err(QueueFull) => push_outbound_queue_full(slot, events, now),
+    }
+}
+
 fn send_post_registration_commands(
     slot: &mut ServerSlot,
     events: &mut EventCollector,
     now: Instant,
 ) {
+    request_znc_playback(slot, events, now);
     let auto_join = slot.config.auto_join.clone();
     for entry in auto_join {
         let trimmed = entry.trim();
@@ -8594,7 +8724,7 @@ mod tests {
     #[test]
     fn channel_list_timeout_emits_unavailable_notice() {
         let config = EngineConfig::default();
-        let mut slot = ServerSlot::new(test_server(98, 1), &config, None);
+        let mut slot = ServerSlot::new(test_server(98, 1), &config, None, None);
         let now = Instant::now();
         slot.pending_list = Some(PendingChannelList {
             dirty: Vec::new(),
@@ -8634,7 +8764,7 @@ mod tests {
     #[test]
     fn pending_delivery_timeout_marks_failed_and_emits_notice() {
         let config = EngineConfig::default();
-        let mut slot = ServerSlot::new(test_server(99, 1), &config, None);
+        let mut slot = ServerSlot::new(test_server(99, 1), &config, None, None);
         let channel_id = ChannelId(7);
         let now = Instant::now();
         slot.pending_deliveries.push(PendingDelivery {

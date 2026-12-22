@@ -18,6 +18,7 @@ Build-Depends:
  librust-rustls-platform-verifier-0.5+default-dev | librust-rustls-platform-verifier-0.6+default-dev,
  librust-rustls-pki-types-1+default-dev,
  librust-dioxus-desktop-0.7+default-dev,
+ librust-rustc-hash-2.1+default-dev,
 Standards-Version: 4.7.2
 Homepage: https://chmuri.github.io/zirc/
 Vcs-Browser: https://github.com/chmuri/zirc

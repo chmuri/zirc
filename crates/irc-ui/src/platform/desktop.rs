@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::TrySendError;
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -27,6 +27,7 @@ use irc_client::engine::EngineProxyConfig;
 use irc_client::transport::TlsMode;
 use irc_client::{
     Engine, EngineConfig, EngineHooks, EngineLogRecord, EngineServerConfig, ExportSink, LogSink,
+    PlaybackCursorSink,
 };
 use irc_core::export::ExportFormat;
 use irc_core::{
@@ -301,6 +302,9 @@ const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 const SHUTDOWN_POLL: Duration = Duration::from_millis(10);
 /// Bounded chat-log queue capacity between the engine and disk writer.
 const LOG_QUEUE_CAPACITY: usize = 1024;
+const PLAYBACK_CURSOR_QUEUE_CAPACITY: usize = 256;
+const PLAYBACK_CURSOR_MAX_BYTES: u64 = 20;
+const PLAYBACK_CURSOR_FLUSH_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Script injected before the page loads. It exposes the IPC send helper,
 /// a receive hook dispatching `zirc:bridge-in` CustomEvent, and emits a
@@ -465,10 +469,60 @@ fn rail_accent_colors(name: &str, theme: ThemeId) -> (String, String) {
 /// Chat-log adapter between the engine's [`LogSink`] hook and the bounded
 /// background [`LogWriter`]. Filtering follows [`HistoryConfig`]: a per-network
 /// override (`[history.network.<id>] logging`) wins over the global toggle.
+type PlaybackCursorWriter = (SyncSender<(String, u64)>, JoinHandle<()>);
+
 struct StoreLogSink {
     history: Mutex<HistoryConfig>,
     writer: Mutex<Option<LogWriter>>,
     logs_dir: PathBuf,
+    playback_cursor_dir: PathBuf,
+    playback_cursor_tx: Mutex<Option<SyncSender<(String, u64)>>>,
+    playback_cursor_worker: Mutex<Option<JoinHandle<()>>>,
+}
+
+fn spawn_playback_cursor_writer(cursor_dir: PathBuf) -> Option<PlaybackCursorWriter> {
+    let (tx, rx) = sync_channel(PLAYBACK_CURSOR_QUEUE_CAPACITY);
+    let worker = std::thread::Builder::new()
+        .name("zirc-playback-cursors".to_owned())
+        .spawn(move || {
+            let mut persisted = HashMap::<String, u64>::new();
+            while let Ok((network, timestamp_ms)) = rx.recv() {
+                let mut updates = HashMap::<String, u64>::from([(network, timestamp_ms)]);
+                let mut disconnected = false;
+                loop {
+                    match rx.recv_timeout(PLAYBACK_CURSOR_FLUSH_INTERVAL) {
+                        Ok((network, timestamp_ms)) => {
+                            updates
+                                .entry(network)
+                                .and_modify(|current| *current = (*current).max(timestamp_ms))
+                                .or_insert(timestamp_ms);
+                        }
+                        Err(RecvTimeoutError::Timeout) => break,
+                        Err(RecvTimeoutError::Disconnected) => {
+                            disconnected = true;
+                            break;
+                        }
+                    }
+                }
+                for (network, timestamp_ms) in updates {
+                    let Ok(network) = sanitize_path_component(&network) else {
+                        continue;
+                    };
+                    if timestamp_ms <= persisted.get(&network).copied().unwrap_or(0) {
+                        continue;
+                    }
+                    let path = cursor_dir.join(format!("{network}.cursor"));
+                    if write_atomic(&path, timestamp_ms.to_string().as_bytes(), true).is_ok() {
+                        persisted.insert(network, timestamp_ms);
+                    }
+                }
+                if disconnected {
+                    break;
+                }
+            }
+        })
+        .ok()?;
+    Some((tx, worker))
 }
 
 impl StoreLogSink {
@@ -478,6 +532,9 @@ impl StoreLogSink {
             history: Mutex::new(history),
             writer: Mutex::new(Some(writer)),
             logs_dir: PathBuf::new(),
+            playback_cursor_dir: PathBuf::new(),
+            playback_cursor_tx: Mutex::new(None),
+            playback_cursor_worker: Mutex::new(None),
         }
     }
 
@@ -485,11 +542,20 @@ impl StoreLogSink {
         history: HistoryConfig,
         writer: Option<LogWriter>,
         logs_dir: PathBuf,
+        playback_cursor_dir: PathBuf,
     ) -> Self {
+        let cursor_worker = spawn_playback_cursor_writer(playback_cursor_dir.clone());
+        let (playback_cursor_tx, playback_cursor_worker) = match cursor_worker {
+            Some((tx, worker)) => (Some(tx), Some(worker)),
+            None => (None, None),
+        };
         Self {
             history: Mutex::new(history),
             writer: Mutex::new(writer),
             logs_dir,
+            playback_cursor_dir,
+            playback_cursor_tx: Mutex::new(playback_cursor_tx),
+            playback_cursor_worker: Mutex::new(playback_cursor_worker),
         }
     }
 
@@ -539,6 +605,53 @@ impl StoreLogSink {
                 writer.shutdown();
             }
         }
+        if let Ok(mut guard) = self.playback_cursor_tx.lock() {
+            guard.take();
+        }
+        if let Ok(mut guard) = self.playback_cursor_worker.lock() {
+            if let Some(worker) = guard.take() {
+                let _ = worker.join();
+            }
+        }
+    }
+}
+
+impl PlaybackCursorSink for StoreLogSink {
+    fn load_timestamp_ms(&self, network: &str) -> Option<u64> {
+        use std::io::Read;
+
+        let network = sanitize_path_component(network).ok()?;
+        if self.playback_cursor_dir.as_os_str().is_empty() {
+            return None;
+        }
+        let path = self.playback_cursor_dir.join(format!("{network}.cursor"));
+        let metadata = std::fs::metadata(&path).ok()?;
+        if metadata.len() > PLAYBACK_CURSOR_MAX_BYTES {
+            return None;
+        }
+        let mut contents = String::new();
+        std::fs::File::open(path)
+            .ok()?
+            .take(PLAYBACK_CURSOR_MAX_BYTES + 1)
+            .read_to_string(&mut contents)
+            .ok()?;
+        if contents.len() as u64 > PLAYBACK_CURSOR_MAX_BYTES {
+            return None;
+        }
+        contents.trim().parse().ok()
+    }
+
+    fn store_timestamp_ms(&self, network: &str, timestamp_ms: u64) {
+        let Ok(network) = sanitize_path_component(network) else {
+            return;
+        };
+        let Ok(guard) = self.playback_cursor_tx.lock() else {
+            return;
+        };
+        let Some(tx) = guard.as_ref() else {
+            return;
+        };
+        let _ = tx.try_send((network, timestamp_ms));
     }
 }
 
@@ -570,12 +683,12 @@ impl LogSink for StoreLogSink {
     }
 
     fn load_recent(&self, network: &str, target: &str, limit: usize) -> Vec<String> {
-        let configured = self
-            .history
-            .lock()
-            .map(|h| h.history_lines)
-            .unwrap_or(5000);
-        let max_lines = if configured == 0 { 0 } else { limit.min(configured) };
+        let configured = self.history.lock().map(|h| h.history_lines).unwrap_or(5000);
+        let max_lines = if configured == 0 {
+            0
+        } else {
+            limit.min(configured)
+        };
         if max_lines == 0 || self.logs_dir.as_os_str().is_empty() {
             return Vec::new();
         }
@@ -1371,6 +1484,7 @@ pub fn run() -> Result<(), UiError> {
         startup_config.history.clone(),
         writer,
         logs_dir.clone(),
+        paths.data_dir.join("playback-cursors"),
     ));
     let export_sink = Arc::new(FileExportSink {
         exports_dir: paths.data_dir.join("exports"),
@@ -1395,7 +1509,8 @@ pub fn run() -> Result<(), UiError> {
     let hooks = EngineHooks::default()
         .with_config_sink(sink)
         .with_export_sink(export_sink)
-        .with_log_sink(Arc::clone(&store_log_sink) as Arc<dyn LogSink>);
+        .with_log_sink(Arc::clone(&store_log_sink) as Arc<dyn LogSink>)
+        .with_playback_cursor_sink(Arc::clone(&store_log_sink) as Arc<dyn PlaybackCursorSink>);
     let log_sink_for_shutdown = Arc::clone(&store_log_sink);
     let engine = Engine::spawn_with_hooks(engine_config, engine_servers, hooks)
         .map_err(|err| UiError::Platform(format!("could not start engine coordinator: {err}")))?;
@@ -2425,6 +2540,43 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&dir2);
+    }
+
+    #[test]
+    fn playback_cursor_is_persisted_independently_of_chat_logging() {
+        let root = temp_dir("playback-cursor");
+        let cursor_dir = root.join("playback-cursors");
+        let sink = StoreLogSink::with_optional_writer(
+            HistoryConfig::default(),
+            None,
+            PathBuf::new(),
+            cursor_dir.clone(),
+        );
+        assert_eq!(sink.load_timestamp_ms("libera"), None);
+        sink.store_timestamp_ms("libera", 1_766_313_600_123);
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while sink.load_timestamp_ms("libera") != Some(1_766_313_600_123)
+            && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(sink.load_timestamp_ms("libera"), Some(1_766_313_600_123));
+        assert_eq!(sink.load_timestamp_ms("../escape"), None);
+        sink.shutdown();
+
+        let reopened = StoreLogSink::with_optional_writer(
+            HistoryConfig::default(),
+            None,
+            PathBuf::new(),
+            cursor_dir,
+        );
+        assert_eq!(
+            reopened.load_timestamp_ms("libera"),
+            Some(1_766_313_600_123)
+        );
+        reopened.shutdown();
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

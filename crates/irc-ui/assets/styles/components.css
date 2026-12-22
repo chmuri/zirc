@@ -878,6 +878,99 @@
   line-height: var(--zirc-line-height-body);
 }
 
+.zirc-message-quit {
+  color: var(--zirc-text-secondary);
+  font-family: var(--zirc-font-sans);
+  font-size: 0.9rem;
+}
+
+.zirc-system-event-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--zirc-space-1) var(--zirc-space-2);
+  min-inline-size: 0;
+}
+
+.zirc-system-event-content.is-timeout {
+  padding-inline-start: var(--zirc-space-2);
+  border-inline-start: 2px solid var(--zirc-status-warn);
+}
+
+.zirc-system-event-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--zirc-space-1) var(--zirc-space-2);
+  min-inline-size: 0;
+}
+
+.zirc-system-event-nick {
+  color: var(--zirc-text-primary);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+.zirc-system-event-separator {
+  color: var(--zirc-text-muted);
+}
+
+.zirc-system-event-description {
+  color: var(--zirc-text-secondary);
+}
+
+.zirc-system-event-context {
+  padding-block: 1px;
+  padding-inline: var(--zirc-space-2);
+  border: 1px solid var(--zirc-status-warn);
+  border-radius: var(--zirc-radius-pill);
+  color: var(--zirc-status-warn);
+  font-size: var(--zirc-text-meta);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.zirc-system-event-details {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  color: var(--zirc-text-muted);
+  font-size: var(--zirc-text-meta);
+}
+
+.zirc-system-event-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--zirc-hit-min);
+  color: var(--zirc-accent);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.zirc-system-event-details summary:focus-visible {
+  outline: var(--zirc-focus-width) solid var(--zirc-focus-ring);
+  outline-offset: var(--zirc-focus-offset);
+}
+
+.zirc-system-event-reason {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zirc-space-1);
+  margin: 0;
+  padding-inline-start: var(--zirc-space-2);
+  border-inline-start: 2px solid var(--zirc-border-subtle);
+  overflow-wrap: anywhere;
+}
+
+.zirc-system-event-reason code {
+  color: var(--zirc-text-secondary);
+  font-family: var(--zirc-font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .zirc-system-line {
   display: flex;
   align-items: flex-start;
